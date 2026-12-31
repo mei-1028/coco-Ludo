@@ -9,6 +9,7 @@ import {
   getLegalMoves,
   SEAT_META,
 } from '@ludo/rules'
+import { useIslandsAnimator } from './useIslandsAnimator'
 import { usePreferences } from './usePreferences'
 import { useToast } from './useToast'
 
@@ -110,6 +111,7 @@ const TUTORIAL_INFO: Record<1 | 2, TutorialStepInfo> = {
 export function useIslandsLocal() {
   const prefs = usePreferences()
   const toast = useToast()
+  const animator = useIslandsAnimator()
 
   const mode = ref<IslandsMode>('express')
   const playerCount = ref<2 | 3 | 4>(2)
@@ -164,11 +166,11 @@ export function useIslandsLocal() {
   })
 
   const legalMoves = computed<LegalMove[]>(() => {
-    if (state.value.phase !== 'awaiting-move') return []
-    return getLegalMoves(state.value)
+    const shown = animator.flight.value?.plan.before ?? state.value
+    return shown.phase === 'awaiting-move' ? getLegalMoves(shown) : []
   })
 
-  const isMyTurn = computed(() => state.value.currentSeat === humanSeat.value && state.value.phase !== 'finished')
+  const isMyTurn = computed(() => !animator.flight.value && state.value.currentSeat === humanSeat.value && state.value.phase !== 'finished')
 
   const tutorialInfo = computed<TutorialStepInfo | null>(() =>
     tutorialStep.value === 0 ? null : TUTORIAL_INFO[tutorialStep.value],
@@ -193,7 +195,7 @@ export function useIslandsLocal() {
   }
 
   function startTutorial() {
-    clearTimers()
+    resetPlayback()
     mode.value = 'express'
     playerCount.value = 2
     humanSeat.value = 'A'
@@ -211,7 +213,7 @@ export function useIslandsLocal() {
   }
 
   function startNewMatch(nextMode: IslandsMode = mode.value, nextCount: 2 | 3 | 4 = playerCount.value) {
-    clearTimers()
+    resetPlayback()
     tutorialStep.value = 0
     mode.value = nextMode
     playerCount.value = nextCount
@@ -291,7 +293,7 @@ export function useIslandsLocal() {
   }
 
   function confirmMove(explicitMove?: LegalMove) {
-    if (state.value.phase !== 'awaiting-move') return
+    if (!isMyTurn.value || state.value.phase !== 'awaiting-move') return
     const move =
       explicitMove ??
       legalMoves.value.find(
@@ -304,37 +306,31 @@ export function useIslandsLocal() {
       return
     }
 
-    if (tutorialStep.value === 1) {
-      const res = applyIslandsMove(state.value, move, { withEvents: true })
-      state.value = res.state
-      recordEvents(res.events)
-      toast.success(move.delta === 1 ? '漂亮！借风跨海一口气飞出 17 格！' : '演示 1 完成，接下来看看精准进站！')
-      aiTimer = setTimeout(() => {
-        tutorialStep.value = 2
-        state.value = buildTutorialState(2)
-        pushFeed('教学演示 2/2：用「-1」精准进站盖章！', 'A')
-        syncSelectionForTurn()
-      }, 900)
-      return
-    }
+    fly(state.value, move)
+  }
 
-    if (tutorialStep.value === 2) {
-      const res = applyIslandsMove(state.value, move, { withEvents: true })
-      state.value = res.state
-      recordEvents(res.events)
-      toast.success('教学完成！马上开始正式练习局')
-      aiTimer = setTimeout(() => {
-        startNewMatch(mode.value, playerCount.value)
-      }, 1000)
-      return
-    }
-
-    const res = applyIslandsMove(state.value, move, { withEvents: true })
+  function fly(before: IslandsState, move: LegalMove) {
+    const res = applyIslandsMove(before, move, { withEvents: true })
     state.value = res.state
-    recordEvents(res.events)
-    selectedPlaneId.value = null
-    selectedDelta.value = 0
-    scheduleAiIfNeeded()
+    animator.enqueue(before, res.state, res.events, () => {
+      recordEvents(res.events)
+      selectedPlaneId.value = null
+      selectedDelta.value = 0
+      if (tutorialStep.value === 1) {
+        toast.success(move.delta === 1 ? '漂亮！借风跨海一口气飞出 17 格！' : '演示 1 完成，接下来看看精准进站！')
+        aiTimer = setTimeout(() => {
+          tutorialStep.value = 2
+          state.value = buildTutorialState(2)
+          pushFeed('教学演示 2/2：用「-1」精准进站盖章！', 'A')
+          syncSelectionForTurn()
+        }, 900)
+      } else if (tutorialStep.value === 2) {
+        toast.success('教学完成！马上开始正式练习局')
+        aiTimer = setTimeout(() => startNewMatch(mode.value, playerCount.value), 1000)
+      } else {
+        scheduleAiIfNeeded()
+      }
+    })
   }
 
   function scheduleAiIfNeeded() {
@@ -354,17 +350,18 @@ export function useIslandsLocal() {
       } else {
         const aiMove = chooseIslandsAiMove(rolled.state, false)
         if (aiMove) {
-          const moved = applyIslandsMove(rolled.state, aiMove, { withEvents: true })
-          state.value = moved.state
-          recordEvents(moved.events)
+          fly(rolled.state, aiMove)
+          return
         }
       }
       scheduleAiIfNeeded()
     }, prefs.reducedMotion.value ? 260 : 550)
   }
 
-  function destroy() {
+  function resetPlayback() {
     clearTimers()
+    rolling.value = false
+    animator.clear()
   }
 
   return {
@@ -372,6 +369,7 @@ export function useIslandsLocal() {
     playerCount: readonly(playerCount),
     humanSeat: readonly(humanSeat),
     state: readonly(state),
+    flight: animator.flight,
     rolling: readonly(rolling),
     selectedDelta: readonly(selectedDelta),
     selectedPlaneId: readonly(selectedPlaneId),
@@ -389,6 +387,6 @@ export function useIslandsLocal() {
     selectDelta,
     selectPlane,
     confirmMove,
-    destroy,
+    destroy: resetPlayback,
   }
 }

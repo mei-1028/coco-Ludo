@@ -21,6 +21,7 @@ const props = withDefaults(
     legalMoves: LegalMove[]
     selectedDelta: -1 | 0 | 1
     selectedPlaneId: PlaneId | null
+    flying?: boolean
     rolling?: boolean
     submitting?: boolean
     remainingSeconds?: number | null
@@ -164,7 +165,8 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
           class="turn-dot"
           :style="{ background: SEAT_META[props.state.currentSeat].colorHex }"
         />
-        <span v-if="props.state.phase === 'finished'">邮戳落章 · 本局结束</span>
+        <span v-if="flying">{{ currentPlayerName }} 正在飞行…</span>
+        <span v-else-if="props.state.phase === 'finished'">邮戳落章 · 本局结束</span>
         <span v-else-if="props.isMyTurn && props.state.phase === 'awaiting-roll'">轮到你掷骰</span>
         <span v-else-if="props.isMyTurn && props.state.phase === 'awaiting-move'">
           原骰 {{ props.state.lastRoll }} · 选择航线
@@ -192,18 +194,18 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
           :disabled="props.rolling || Boolean(props.submitting) || Boolean(props.disabledReason)"
           @click="emit('roll')"
         >
-          <DiceFace :value="rollValue" :rolling="props.rolling" :size="44" />
+          <DiceFace :value="rollValue" :rolling="props.rolling" :size="36" />
           <span>{{ props.rolling ? '掷骰中…' : '掷骰子' }}</span>
         </button>
       </template>
       <div v-else class="waiting-box">
-        <DiceFace :value="rollValue" :rolling="props.rolling" :size="40" />
+        <DiceFace :value="rollValue" :rolling="props.rolling" :size="34" />
         <span>{{ currentPlayerName }} 正在{{ props.rolling ? '掷骰…' : '思考…' }}</span>
       </div>
     </div>
 
     <!-- Awaiting move -->
-    <div v-else-if="props.state.phase === 'awaiting-move'" class="move-area">
+    <div v-else-if="props.state.phase === 'awaiting-move'" class="move-area" :inert="flying">
       <template v-if="props.isMyTurn">
         <div v-if="hasForcedTicketTakeoff" class="forced-banner" role="status">
           <AppIcon name="triangle-alert" :size="16" />
@@ -265,12 +267,12 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
           :disabled="!canConfirm || Boolean(props.disabledReason)"
           @click="emit('confirm-move')"
         >
-          {{ props.submitting ? '提交中…' : confirmCostText }}
+          {{ flying ? '飞行中…' : props.submitting ? '提交中…' : confirmCostText }}
         </button>
       </template>
 
       <div v-else class="waiting-box">
-        <span>{{ currentPlayerName }} 正在规划飞行路线…</span>
+        <span>{{ currentPlayerName }} {{ flying ? '飞行中…' : '正在规划飞行路线…' }}</span>
       </div>
     </div>
   </section>
@@ -278,33 +280,34 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 
 <style scoped>
 .islands-controls {
+  flex: 0 0 auto;
   width: 100%;
   background: var(--paper, #fff9e9);
   border: 2px solid rgba(25, 51, 74, 0.18);
-  border-radius: 16px;
-  padding: 8px 10px 10px;
+  border-radius: 14px;
+  padding: 6px 8px 7px;
   color: var(--ink, #19334a);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 4px 0 rgba(25, 51, 74, 0.1);
+  gap: 5px;
+  box-shadow: 0 3px 0 rgba(25, 51, 74, 0.1);
 }
 .feed-box {
   background: rgba(25, 51, 74, 0.05);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
 }
 .feed-latest {
   width: 100%;
-  min-height: 32px;
+  min-height: 26px;
   border: none;
   background: transparent;
-  padding: 5px 8px;
+  padding: 3px 7px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   color: #19334a;
-  font-size: 12px;
+  font-size: 11px;
   text-align: left;
   cursor: pointer;
 }
@@ -338,7 +341,7 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   min-width: 0;
 }
@@ -385,21 +388,21 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 
 .btn-primary {
   width: 100%;
-  min-height: 52px;
-  border: 3px solid #19334a;
-  border-radius: 14px;
+  min-height: 46px;
+  border: 2.5px solid #19334a;
+  border-radius: 12px;
   background: #f2bb38;
   color: #19334a;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 900;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   cursor: pointer;
-  box-shadow: 0 4px 0 #19334a;
+  box-shadow: 0 3px 0 #19334a;
   transition: transform 80ms ease;
-  padding: 6px 14px;
+  padding: 4px 12px;
 }
 .btn-primary:active:not(:disabled) {
   transform: translateY(2px);
@@ -412,16 +415,16 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 .btn-confirm {
   background: #2872bf;
   color: #fff9e9;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .waiting-box {
-  min-height: 52px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  font-size: 14px;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 700;
   color: #41596e;
 }
@@ -429,29 +432,29 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 .forced-banner {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-  border-radius: 10px;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 9px;
   background: #fff2cf;
   border: 2px solid #f2bb38;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
   color: #7c5600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 .move-area {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 .delta-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  gap: 6px;
 }
 .delta-btn {
-  min-height: 48px;
-  border-radius: 12px;
+  min-height: 40px;
+  border-radius: 10px;
   border: 2px solid rgba(25, 51, 74, 0.3);
   background: #fff;
   color: #19334a;
@@ -460,9 +463,9 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 4px;
+  padding: 3px;
 }
-.delta-btn strong { font-size: 17px; line-height: 1.15; }
+.delta-btn strong { font-size: 15px; line-height: 1.1; }
 .delta-btn small { font-size: 10px; font-weight: 700; color: #41596e; }
 .delta-btn.active {
   background: #19334a;
@@ -476,20 +479,20 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 }
 .plane-cards {
   display: flex;
-  gap: 7px;
+  gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: thin;
 }
 .plane-card {
   flex: 1 1 0;
-  min-width: 116px;
-  min-height: 64px;
-  border-radius: 12px;
+  min-width: 112px;
+  min-height: 50px;
+  border-radius: 10px;
   border: 2px solid rgba(25, 51, 74, 0.22);
-  border-top: 4px solid var(--seat-color);
+  border-top: 3px solid var(--seat-color);
   background: #fff;
-  padding: 5px 8px;
+  padding: 4px 7px;
   text-align: left;
   cursor: pointer;
   color: #19334a;

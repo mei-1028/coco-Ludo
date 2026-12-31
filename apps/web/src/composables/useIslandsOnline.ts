@@ -5,6 +5,7 @@ import type { RoomPreviewResponse, RoomSeatSummary, RoomSummary, ServerWsEvent }
 import { ApiError, createRequestId, ensureSession, getRoomPreview, joinRoom } from '../services/apiClient'
 import { LudoWsClient, type WsConnectionState } from '../services/wsClient'
 import { formatIslandsEvents, type IslandsFeedItem, type IslandsPlayerView } from './useIslandsLocal'
+import { useIslandsAnimator } from './useIslandsAnimator'
 import { usePreferences } from './usePreferences'
 import { useToast } from './useToast'
 
@@ -14,6 +15,8 @@ export function useIslandsOnline(roomCodeInput: string) {
   const code = roomCodeInput.trim().toUpperCase()
   const prefs = usePreferences()
   const toast = useToast()
+  const animator = useIslandsAnimator()
+  let destroyed = false
 
   const stage = ref<OnlineViewStage>('loading')
   const errorText = ref('')
@@ -174,9 +177,11 @@ export function useIslandsOnline(roomCodeInput: string) {
     }
     const maybeGame = obj.game ?? (isIslandsState(obj) ? obj : null)
     if (obj.game === null) {
+      animator.clear()
       game.value = null
       currentGameId = null
     } else if (maybeGame && isIslandsState(maybeGame)) {
+      if (game.value?.gameId !== maybeGame.gameId) animator.clear()
       game.value = maybeGame
       currentGameId = maybeGame.gameId
       if (maybeGame.version > latestVersion.value) latestVersion.value = maybeGame.version
@@ -208,6 +213,7 @@ export function useIslandsOnline(roomCodeInput: string) {
   }
 
   function handleWsEvent(ev: ServerWsEvent) {
+    if (destroyed) return
     const stateTypes = ['snapshot', 'roomChanged', 'started', 'rolled', 'resolved', 'finished'] as const
     const isStateEvent = (stateTypes as readonly string[]).includes(ev.type)
     if (isStateEvent && typeof ev.version === 'number') {
@@ -244,6 +250,8 @@ export function useIslandsOnline(roomCodeInput: string) {
 
     switch (ev.type) {
       case 'snapshot': {
+        // The server also broadcasts a same-version snapshot after every resolved.
+        if (game.value && ev.version > game.value.version) animator.clear()
         submitting.value = false
         rolling.value = false
         applySnapshotPayload(ev.snapshot, ev.serverTime, ev.deadlineAt)
@@ -255,6 +263,7 @@ export function useIslandsOnline(roomCodeInput: string) {
           room.value = ev.room as RoomSummary
         }
         if (ev.status === 'waiting') {
+          animator.clear()
           stage.value = 'waiting'
           game.value = null
           currentGameId = null
@@ -262,11 +271,13 @@ export function useIslandsOnline(roomCodeInput: string) {
           serverLegalMoves.value = null
         } else if (ev.status === 'aborted' || ev.status === 'closed') {
           stage.value = 'error'
+          animator.clear()
           errorText.value = '房间已关闭或已中止'
         }
         break
       }
       case 'started': {
+        animator.clear()
         submitting.value = false
         rolling.value = false
         currentGameId = ev.gameId
@@ -311,8 +322,13 @@ export function useIslandsOnline(roomCodeInput: string) {
       case 'resolved': {
         submitting.value = false
         rolling.value = false
+        const before = game.value
+        applySnapshotPayload(ev.snapshot, ev.serverTime, ev.deadlineAt)
         if (Array.isArray(ev.events)) {
           const evList = ev.events as IslandsEvent[]
+          if (before && game.value && before.version < game.value.version) {
+            animator.enqueue(before, game.value, evList)
+          }
           for (const item of evList) {
             if (item.type === 'moved' && item.preview.progressGain > longestFlight.value) {
               longestFlight.value = item.preview.progressGain
@@ -322,7 +338,6 @@ export function useIslandsOnline(roomCodeInput: string) {
             pushFeed(line)
           }
         }
-        applySnapshotPayload(ev.snapshot, ev.serverTime, ev.deadlineAt)
         break
       }
       case 'takeover': {
@@ -356,7 +371,7 @@ export function useIslandsOnline(roomCodeInput: string) {
   }
 
   function connectSocket() {
-    if (wsClient) return
+    if (wsClient || destroyed) return
     startCountdownLoop()
     wsClient = new LudoWsClient({
       onStateChange: (s) => {
@@ -445,7 +460,7 @@ export function useIslandsOnline(roomCodeInput: string) {
 
   function rollDice() {
     if (!wsClient || wsState.value !== 'open' || !game.value || !isMyTurn.value) return
-    if (game.value.phase !== 'awaiting-roll' || submitting.value) return
+    if (animator.flight.value || game.value.phase !== 'awaiting-roll' || submitting.value) return
     submitting.value = true
     rolling.value = true
     wsClient.send({
@@ -482,7 +497,7 @@ export function useIslandsOnline(roomCodeInput: string) {
 
   function confirmMove(explicitMove?: LegalMove) {
     if (!wsClient || wsState.value !== 'open' || !game.value || !isMyTurn.value) return
-    if (game.value.phase !== 'awaiting-move' || submitting.value) return
+    if ((!explicitMove && animator.flight.value) || game.value.phase !== 'awaiting-move' || submitting.value) return
     const move =
       explicitMove ??
       legalMoves.value.find(
@@ -519,6 +534,8 @@ export function useIslandsOnline(roomCodeInput: string) {
   }
 
   function destroy() {
+    destroyed = true
+    animator.clear()
     if (countdownTimer) {
       clearInterval(countdownTimer)
       countdownTimer = null
@@ -536,6 +553,7 @@ export function useIslandsOnline(roomCodeInput: string) {
     preview: readonly(preview),
     room: readonly(room),
     game: readonly(game),
+    flight: animator.flight,
     mySeat: readonly(mySeat),
     wsState: readonly(wsState),
     kickedReason: readonly(kickedReason),

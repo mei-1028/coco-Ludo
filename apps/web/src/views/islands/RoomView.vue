@@ -27,6 +27,7 @@ const {
   preview,
   room,
   game,
+  flight,
   mySeat,
   wsState,
   kickedReason,
@@ -83,7 +84,7 @@ const wsLabel = computed(() => {
 
 const wsIsOnline = computed(() => wsState.value === 'open')
 const selectedMove = computed(() => {
-  if (stage.value !== 'playing' || !isMyTurn.value || game.value?.phase !== 'awaiting-move') return null
+  if (flight.value || stage.value !== 'playing' || !isMyTurn.value || game.value?.phase !== 'awaiting-move') return null
   return (
     legalMoves.value.find(
       (m) =>
@@ -104,7 +105,7 @@ interface SeatCard {
   colorHex: string
 }
 
-const boardGame = computed(() => game.value as unknown as IslandsState)
+const boardGame = computed(() => flight.value?.plan.before ?? game.value as unknown as IslandsState)
 
 const seatCards = computed<SeatCard[]>(() => {
   const maxP = room.value?.maxPlayers ?? preview.value?.maxPlayers ?? 4
@@ -344,14 +345,14 @@ function onSelectPlaneBoard(planeId: PlaneId) {
         <div class="ws-pill" :class="{ offline: !wsIsOnline }" role="status">
           <span class="ws-dot"></span>{{ wsLabel }}
         </div>
-        <button type="button" class="btn-icon" aria-label="规则帮助" @click="helpOpen = true">
-          <AppIcon name="circle-help" :size="20" />
+        <button type="button" class="btn-icon compact-icon" aria-label="规则帮助" @click="helpOpen = true">
+          <AppIcon name="circle-help" :size="18" />
         </button>
-        <button type="button" class="btn-icon" aria-label="偏好设置" @click="settingsOpen = true">
-          <AppIcon name="settings" :size="20" />
+        <button type="button" class="btn-icon compact-icon" aria-label="偏好设置" @click="settingsOpen = true">
+          <AppIcon name="settings" :size="18" />
         </button>
-        <button type="button" class="btn-icon leave-top-btn" aria-label="离开房间" title="离开房间" @click="leaveConfirmOpen = true">
-          <AppIcon name="log-out" :size="20" />
+        <button type="button" class="btn-icon compact-icon leave-top-btn" aria-label="离开房间" title="离开房间" @click="leaveConfirmOpen = true">
+          <AppIcon name="log-out" :size="18" />
         </button>
       </header>
 
@@ -367,21 +368,23 @@ function onSelectPlaneBoard(planeId: PlaneId) {
 
         <main class="board-wrap">
           <IslandsBoard
+            :flight="flight"
             :state="boardGame"
             :players="playersMap"
             :selected-move="selectedMove"
             :legal-moves="legalMoves"
-            :interactive="stage === 'playing' && isMyTurn"
+            :interactive="!flight && stage === 'playing' && isMyTurn"
             @select-plane="onSelectPlaneBoard"
           />
         </main>
 
         <IslandsControls
-          v-if="stage === 'playing' || viewFinalBoard"
+          v-if="flight || stage === 'playing' || viewFinalBoard"
+          :flying="!!flight"
           :state="boardGame"
           :players="playersMap"
           :my-seat="mySeat ?? undefined"
-          :is-my-turn="stage === 'playing' && isMyTurn"
+          :is-my-turn="!flight && stage === 'playing' && isMyTurn"
           :legal-moves="legalMoves"
           :selected-delta="selectedDelta"
           :selected-plane-id="selectedPlaneId"
@@ -397,13 +400,13 @@ function onSelectPlaneBoard(planeId: PlaneId) {
         />
       </template>
 
-      <div v-if="stage === 'finished' && viewFinalBoard" class="view-board-bar">
+      <div v-if="!flight && stage === 'finished' && viewFinalBoard" class="view-board-bar">
         <button type="button" class="btn-paper" @click="viewFinalBoard = false">查看结算单</button>
         <button v-if="canRematch" type="button" class="btn-primary" @click="viewFinalBoard = false; requestRematch()">原班再来一局</button>
       </div>
 
       <IslandsSettlement
-        v-if="stage === 'finished' && game && !viewFinalBoard"
+        v-if="!flight && stage === 'finished' && game && !viewFinalBoard"
         :state="boardGame"
         :players="playersMap"
         :my-seat="mySeat ?? undefined"
@@ -414,7 +417,7 @@ function onSelectPlaneBoard(planeId: PlaneId) {
         @exit="confirmLeave"
         @view-board="viewFinalBoard = true"
       />
-      <p v-if="stage === 'finished' && !canRematch && !viewFinalBoard" class="rematch-hint">等待房主发起「原班再来一局」…</p>
+      <p v-if="!flight && stage === 'finished' && !canRematch && !viewFinalBoard" class="rematch-hint">等待房主发起「原班再来一局」…</p>
     </div>
 
     <!-- 其他标签踢下线遮罩 -->
@@ -447,7 +450,23 @@ function onSelectPlaneBoard(planeId: PlaneId) {
 .room-view {
   min-height: 100dvh;
   position: relative;
-  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
+}
+
+.game-screen {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: calc(4px + var(--safe-top)) 4px calc(6px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.compact-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
 }
 
 .center-screen {
@@ -570,8 +589,7 @@ function onSelectPlaneBoard(planeId: PlaneId) {
   width: 100%;
 }
 
-.lobby-screen,
-.game-screen {
+.lobby-screen {
   padding: calc(var(--space-3) + var(--safe-top)) var(--space-3) var(--space-4);
   display: flex;
   flex-direction: column;
@@ -704,10 +722,12 @@ function onSelectPlaneBoard(planeId: PlaneId) {
 }
 
 .game-top-bar {
+  flex: 0 0 auto;
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
+  padding: 0 2px;
 }
 
 .game-top-bar .room-pill {
@@ -717,11 +737,11 @@ function onSelectPlaneBoard(planeId: PlaneId) {
 .room-pill {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   background: var(--paper);
   border: 1.5px solid var(--ink-line-strong);
   border-radius: var(--radius-pill);
-  padding: 6px 10px;
+  padding: 4px 9px;
 }
 
 .pill-label {
@@ -794,9 +814,13 @@ function onSelectPlaneBoard(planeId: PlaneId) {
 }
 
 .board-wrap {
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .view-board-bar {

@@ -33,6 +33,7 @@ const props = defineProps<{
   humanSeat: Seat
   duelVariant: TradeDuelVariant
   aiSpeed: TradeAiSpeed
+  flying?: boolean
   autoRoll: boolean
   autoRollCountdown: number
   turnCountdown: number | null
@@ -234,6 +235,28 @@ function turnTimeoutLabel(): string {
         </button>
       </div>
 
+      <!-- AI 回合自动快进 -->
+      <div v-else-if="flying || isAiActing" class="ai-turn-box">
+        <div class="ai-turn-line">
+          <span class="ai-badge" :style="{ background: `var(--seat-t-${state.currentSeat.toLowerCase()})` }">
+            {{ state.currentSeat }}
+          </span>
+          <div class="ai-turn-text">
+            <strong>{{ state.currentSeat }} 公司{{ flying ? '飞行中' : '行动中' }}</strong>
+            <small v-if="flying">正在飞往 {{ getTradeCell(state.players[state.currentSeat].position).code }} 号格</small>
+            <small v-else-if="state.phase === 'duel' && duelInfo && !duelInfo.spectator && duelInfo.hintText">{{ duelInfo.hintText }}</small>
+            <small v-else-if="state.phase === 'duel'">正在结算争单暗选…</small>
+            <small v-else>本机自动快进，踩中你的地产将暂停请你暗选</small>
+          </div>
+          <div class="speed-seg" role="group" aria-label="AI 行动速度">
+            <button type="button" :class="{ on: aiSpeed === 'normal' }" @click="emit('update-speed', 'normal')">1× 常规</button>
+            <button type="button" :class="{ on: aiSpeed === 'fast' }" @click="emit('update-speed', 'fast')">
+              <AppIcon name="fast-forward" :size="13" /> 4× 快进
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 真人作为驻守方的争单（即便处于 AI 回合也优先弹出） -->
       <template v-else-if="state.phase === 'duel' && state.pendingDuelOpponent === humanSeat">
         <div class="stage-head">
@@ -260,27 +283,6 @@ function turnTimeoutLabel(): string {
           </div>
         </div>
       </template>
-
-      <!-- AI 回合自动快进 -->
-      <div v-else-if="isAiActing" class="ai-turn-box">
-        <div class="ai-turn-line">
-          <span class="ai-badge" :style="{ background: `var(--seat-t-${state.currentSeat.toLowerCase()})` }">
-            {{ state.currentSeat }}
-          </span>
-          <div class="ai-turn-text">
-            <strong>{{ state.currentSeat }} 公司行动中</strong>
-            <small v-if="state.phase === 'duel' && duelInfo && !duelInfo.spectator && duelInfo.hintText">{{ duelInfo.hintText }}</small>
-            <small v-else-if="state.phase === 'duel'">正在结算争单暗选…</small>
-            <small v-else>本机自动快进，踩中你的地产将暂停请你暗选</small>
-          </div>
-          <div class="speed-seg" role="group" aria-label="AI 行动速度">
-            <button type="button" :class="{ on: aiSpeed === 'normal' }" @click="emit('update-speed', 'normal')">1× 常规</button>
-            <button type="button" :class="{ on: aiSpeed === 'fast' }" @click="emit('update-speed', 'fast')">
-              <AppIcon name="fast-forward" :size="13" /> 4× 快进
-            </button>
-          </div>
-        </div>
-      </div>
 
       <!-- 真人掷骰 -->
       <div v-else-if="state.phase === 'roll'" class="roll-box">

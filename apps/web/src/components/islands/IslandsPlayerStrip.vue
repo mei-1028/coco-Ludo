@@ -49,13 +49,11 @@ const cards = computed(() =>
       <div class="row-top">
         <span class="shape-dot" :class="'shape-' + c.shapeMark" aria-hidden="true"></span>
         <span class="name" :title="c.nickname">{{ c.nickname }}</span>
-      </div>
-      <div class="row-tags">
         <span v-if="c.isMe" class="tag tag-me">我</span>
-        <span v-if="c.isBot" class="tag">电脑</span>
+        <span v-else-if="c.isBot" class="tag">AI</span>
         <span v-if="c.takeover" class="tag tag-warn">托管</span>
         <span v-if="c.offline" class="tag tag-off">离线</span>
-        <span v-if="c.isTurn" class="tag tag-turn">行动中</span>
+        <span v-if="c.isTurn" class="tag tag-turn">回合</span>
       </div>
       <div class="row-bottom">
         <div class="progress-wrap" :aria-label="'已送达 ' + c.delivered + ' / ' + c.target">
@@ -69,7 +67,7 @@ const cards = computed(() =>
             />
           </div>
         </div>
-        <WindTicketBadge v-if="state.mode === 'express'" :count="c.tickets" :size="44" />
+        <WindTicketBadge v-if="state.mode === 'express'" :count="c.tickets" :size="30" />
       </div>
     </div>
   </div>
@@ -79,20 +77,21 @@ const cards = computed(() =>
 .player-strip {
   display: grid;
   grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
   width: 100%;
+  flex: 0 0 auto;
 }
 .player-card {
   min-width: 0;
   background: var(--paper, #fff9e9);
-  border: 2px solid rgba(25, 51, 74, 0.16);
-  border-radius: 12px;
-  padding: 5px 7px;
+  border: 1.5px solid rgba(25, 51, 74, 0.16);
+  border-radius: 10px;
+  padding: 3px 6px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   color: var(--ink, #19334a);
-  box-shadow: 0 2px 0 rgba(25, 51, 74, 0.08);
+  box-shadow: 0 1px 0 rgba(25, 51, 74, 0.08);
 }
 .player-card.is-turn {
   border-color: var(--seat-color);
@@ -105,13 +104,13 @@ const cards = computed(() =>
 .row-top {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .shape-dot {
   flex: 0 0 auto;
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
   background: var(--seat-color);
   border: 1.5px solid #19334a;
 }
@@ -120,22 +119,19 @@ const cards = computed(() =>
 .shape-diamond { transform: rotate(45deg) scale(0.86); border-radius: 1px; }
 .shape-square { border-radius: 2px; }
 .name {
-  font-size: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.row-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  min-height: 16px;
-}
 .tag {
+  flex: 0 0 auto;
   font-size: 9px;
   font-weight: 700;
-  line-height: 1.5;
+  line-height: 1.4;
   padding: 0 4px;
   border-radius: 4px;
   background: rgba(25, 51, 74, 0.09);

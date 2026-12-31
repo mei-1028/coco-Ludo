@@ -32,6 +32,8 @@ import type {
   TradeRoute,
   TradeState,
 } from '@ludo/rules'
+import { tradePlan, type TradePlan } from '../utils/tradeFlight'
+import { useFlightQueue } from './useFlightQueue'
 import { useToast } from './useToast'
 
 export const TRADE_STORAGE_KEY = 'ludo:trade-2:save'
@@ -163,6 +165,7 @@ export function createTradeGameSession() {
   const humanSeat = ref<Seat>('A')
   const duelVariant = ref<TradeDuelVariant>('baseline')
   const aiSpeed = ref<TradeAiSpeed>('normal')
+  const flights = useFlightQueue<TradePlan>(plan => aiSpeed.value === 'fast' ? plan.fastRate : 1)
   const autoRoll = ref(false)
   const autoRollCountdown = ref(5)
   const turnCountdown = ref<number | null>(null)
@@ -239,6 +242,12 @@ export function createTradeGameSession() {
     }
     state.value = next
     persist()
+
+    // Always save the complete rule transition. Playback is transient and never replayed on load.
+    if (prev) {
+      const plan = tradePlan(prev, next, flights.reducedMotion.value)
+      if (plan) flights.play(plan, () => scheduleNext())
+    }
   }
 
   function clearTimers() {
@@ -255,7 +264,7 @@ export function createTradeGameSession() {
   /** 是否需要真人亲自输入（含真人作为驻守方的争单暗选） */
   const needsHumanInput = computed<boolean>(() => {
     const s = state.value
-    if (!s || s.phase === 'finished') return false
+    if (flights.active.value || !s || s.phase === 'finished') return false
     if (s.phase === 'duel' && s.pendingDuelOpponent === humanSeat.value) return true
     return s.currentSeat === humanSeat.value
   })
@@ -263,7 +272,7 @@ export function createTradeGameSession() {
   /** 当前真人是否需要暗选争单（作为来客或驻守方） */
   const humanInDuel = computed<boolean>(() => {
     const s = state.value
-    if (!s || s.phase !== 'duel') return false
+    if (flights.active.value || !s || s.phase !== 'duel') return false
     return s.currentSeat === humanSeat.value || s.pendingDuelOpponent === humanSeat.value
   })
 
@@ -392,7 +401,8 @@ export function createTradeGameSession() {
       clearTimeout(timer)
       timer = null
     }
-    if (lastDuelReveal.value !== null) {
+    // Pause input and AI at the same boundary. Keep the shared decision budget.
+    if (flights.active.value || lastDuelReveal.value !== null) {
       clearTickOnly()
       return
     }
@@ -460,7 +470,7 @@ export function createTradeGameSession() {
 
   function rollHumanDice() {
     const s = state.value
-    if (!s || s.phase !== 'roll' || s.currentSeat !== humanSeat.value) return
+    if (flights.active.value || !s || s.phase !== 'roll' || s.currentSeat !== humanSeat.value) return
     clearTimers()
     const d1 = 1 + Math.floor(Math.random() * 6)
     const d2 = 1 + Math.floor(Math.random() * 6)
@@ -476,7 +486,7 @@ export function createTradeGameSession() {
 
   function chooseLanding(choice: TradeLandingChoice) {
     const s = state.value
-    if (!s || s.phase !== 'landing_decision' || s.currentSeat !== humanSeat.value) return
+    if (flights.active.value || !s || s.phase !== 'landing_decision' || s.currentSeat !== humanSeat.value) return
     try {
       commit(applyTradeLandingChoice(s, choice))
       scheduleNext()
@@ -487,7 +497,7 @@ export function createTradeGameSession() {
 
   function forcedSellCell(cellIndex: number) {
     const s = state.value
-    if (!s || s.phase !== 'forced_sell' || s.currentSeat !== humanSeat.value) return
+    if (flights.active.value || !s || s.phase !== 'forced_sell' || s.currentSeat !== humanSeat.value) return
     try {
       commit(applyTradeForcedSell(s, cellIndex))
       scheduleNext()
@@ -498,7 +508,7 @@ export function createTradeGameSession() {
 
   function upgradeCell(cellIndex: number | null) {
     const s = state.value
-    if (!s || s.phase !== 'upgrade' || s.currentSeat !== humanSeat.value) return
+    if (flights.active.value || !s || s.phase !== 'upgrade' || s.currentSeat !== humanSeat.value) return
     try {
       commit(applyTradeUpgrade(s, cellIndex))
       scheduleNext()
@@ -510,7 +520,7 @@ export function createTradeGameSession() {
   /** 真人提交争单暗选：真人可能是来客（currentSeat）或驻守方（pendingDuelOpponent） */
   function submitHumanDuel(route: TradeRoute) {
     const s = state.value
-    if (!s || s.phase !== 'duel' || !humanInDuel.value) return
+    if (flights.active.value || !s || s.phase !== 'duel' || !humanInDuel.value) return
     clearTickOnly()
     const isHumanVisitor = s.currentSeat === humanSeat.value
     const aiSeat: Seat | null = isHumanVisitor ? s.pendingDuelOpponent : s.currentSeat
@@ -576,6 +586,7 @@ export function createTradeGameSession() {
   }
 
   function startNewGame(options: { seat?: Seat; duelVariant?: TradeDuelVariant } = {}) {
+    flights.clear()
     clearTimers()
     turnBudgetKey = ''
     turnBudgetRemain = 35
@@ -601,6 +612,7 @@ export function createTradeGameSession() {
   }
 
   function loadSavedGame(): TradeState | null {
+    flights.clear()
     clearTimers()
     turnBudgetKey = ''
     turnBudgetRemain = 35
@@ -628,6 +640,7 @@ export function createTradeGameSession() {
   }
 
   function returnToHomeCleanup() {
+    flights.clear()
     clearTimers()
     if (state.value && state.value.phase !== 'finished') {
       persist()
@@ -653,6 +666,7 @@ export function createTradeGameSession() {
 
   function destroy() {
     destroyed = true
+    flights.clear()
     clearTimers()
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -664,6 +678,7 @@ export function createTradeGameSession() {
     humanSeat: readonly(humanSeat),
     duelVariant: readonly(duelVariant),
     aiSpeed: readonly(aiSpeed),
+    flight: flights.active,
     autoRoll: readonly(autoRoll),
     autoRollCountdown: readonly(autoRollCountdown),
     turnCountdown: readonly(turnCountdown),

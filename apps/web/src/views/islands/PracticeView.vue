@@ -20,6 +20,7 @@ const {
   playerCount,
   humanSeat,
   state,
+  flight,
   rolling,
   selectedDelta,
   selectedPlaneId,
@@ -41,9 +42,9 @@ const {
 } = useIslandsLocal()
 
 // useIslandsLocal 返回 readonly(state)，组件 Props 需要可变 IslandsState，运行时为同一响应式对象
-const boardState = computed(() => state.value as unknown as IslandsState)
-const isFinished = computed(() => state.value.phase === 'finished')
-const canInteract = computed(() => (isMyTurn.value && tutorialStep.value === 0) || tutorialStep.value !== 0)
+const boardState = computed(() => flight.value?.plan.before ?? state.value as unknown as IslandsState)
+const isFinished = computed(() => !flight.value && !tutorialStep.value && state.value.phase === 'finished')
+const canInteract = computed(() => !flight.value && isMyTurn.value)
 const selectedMove = computed(() => {
   if (!canInteract.value || state.value.phase !== 'awaiting-move') return null
   return (
@@ -92,31 +93,27 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
 <template>
   <div class="practice-view">
     <header class="top-bar">
-      <button type="button" class="btn-icon" aria-label="返回首页" @click="router.push('/')">
-        <AppIcon name="arrow-left" :size="20" />
+      <button type="button" class="btn-icon compact-icon" aria-label="返回首页" @click="router.push('/')">
+        <AppIcon name="arrow-left" :size="18" />
       </button>
       <div class="title-wrap">
         <h1>单机试飞</h1>
         <span class="sub-badge">{{ mode === 'express' ? '借风快递' : '经典邮路' }} · {{ playerCount }}人</span>
       </div>
       <div class="top-actions">
+        <button type="button" class="compact-btn" title="2 手风票教学" @click="onStartTutorial">教学</button>
         <button type="button" class="compact-btn" @click="configOpen = true">切换</button>
-        <button type="button" class="btn-icon" aria-label="规则帮助" @click="helpOpen = true">
-          <AppIcon name="circle-help" :size="20" />
+        <button type="button" class="btn-icon compact-icon" aria-label="重新开局" title="重新开局" @click="onRematch">
+          <AppIcon name="refresh-cw" :size="17" />
         </button>
-        <button type="button" class="btn-icon" aria-label="偏好设置" @click="settingsOpen = true">
-          <AppIcon name="settings" :size="20" />
+        <button type="button" class="btn-icon compact-icon" aria-label="规则帮助" @click="helpOpen = true">
+          <AppIcon name="circle-help" :size="18" />
+        </button>
+        <button type="button" class="btn-icon compact-icon" aria-label="偏好设置" @click="settingsOpen = true">
+          <AppIcon name="settings" :size="18" />
         </button>
       </div>
     </header>
-
-    <div class="toolbar-row">
-      <button type="button" class="btn-paper tutorial-btn" @click="onStartTutorial">
-        <AppIcon name="sparkles" :size="16" />
-        2 手风票教学
-      </button>
-      <button type="button" class="btn-ghost new-btn" @click="onRematch">重新开局</button>
-    </div>
 
     <IslandsPlayerStrip :state="boardState" :players="playersMap" :my-seat="humanSeat" />
 
@@ -131,6 +128,7 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
 
     <main class="board-area">
       <IslandsBoard
+        :flight="flight"
         :state="boardState"
         :players="playersMap"
         :selected-move="selectedMove"
@@ -144,7 +142,8 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
       :state="boardState"
       :players="playersMap"
       :my-seat="humanSeat"
-      :is-my-turn="isMyTurn"
+      :is-my-turn="boardState.currentSeat === humanSeat"
+      :flying="!!flight"
       :legal-moves="legalMoves"
       :selected-delta="selectedDelta"
       :selected-plane-id="selectedPlaneId"
@@ -206,17 +205,21 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
 
 <style scoped>
 .practice-view {
-  min-height: 100dvh;
-  padding: calc(var(--space-3) + var(--safe-top)) var(--space-3) calc(var(--space-6) + var(--safe-bottom));
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  padding: calc(4px + var(--safe-top)) 4px calc(6px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 5px;
 }
 
 .top-bar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 5px;
+  padding: 0 2px;
 }
 
 .title-wrap {
@@ -224,51 +227,49 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  line-height: 1.15;
 }
 
 .title-wrap h1 {
-  font-size: var(--text-lg);
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .sub-badge {
-  font-size: var(--text-xs);
+  font-size: 10px;
   color: var(--ink-soft);
+  white-space: nowrap;
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: 4px;
+}
+
+.compact-icon {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
 }
 
 .compact-btn {
-  min-height: 36px;
-  padding: 0 var(--space-2);
+  min-height: 32px;
+  padding: 0 7px;
   border-radius: var(--radius-sm);
   background: var(--paper);
   border: 1.5px solid var(--ink-line-strong);
-  font-size: var(--text-xs);
+  font-size: 11px;
   font-weight: var(--weight-bold);
 }
 
-.toolbar-row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.tutorial-btn,
-.new-btn {
-  font-size: var(--text-xs);
-  min-height: 38px;
-  padding: var(--space-1) var(--space-3);
-}
-
 .tutorial-card {
+  flex: 0 0 auto;
   background: var(--lemon-soft);
   border: 2px solid var(--ink);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -307,9 +308,13 @@ function onSelectPlaneFromBoard(planeId: PlaneId) {
 }
 
 .board-area {
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
   display: flex;
+  align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .config-panel {

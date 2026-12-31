@@ -12,11 +12,12 @@ import {
   canTradeSnatch,
   AIRPORT_TOTAL_COST,
 } from '@ludo/rules'
+import TradePlaneLayer from './TradePlaneLayer.vue'
+import type { TradeFlight } from '../../utils/tradeFlight'
 import type { TradeState } from '@ludo/rules'
 import {
   AppIcon,
   DiceFace,
-  PlaneToken,
   TradeSectorBadge,
   WealthEmblem,
 } from '../common'
@@ -26,11 +27,10 @@ const props = withDefaults(defineProps<{
   humanSeat: Seat
   compact?: boolean
   selectedCell?: number | null
-  speed?: 'normal' | 'fast'
+  flight?: TradeFlight | null
 }>(), {
   compact: false,
   selectedCell: null,
-  speed: 'normal',
 })
 
 const emit = defineEmits<{
@@ -45,9 +45,8 @@ const highlightInfo = computed(() => {
   const s = props.state
   const highlights = new Set<number>()
   const dashed = new Set<number>()
-  if (s.phase === 'finished') return { highlights, dashed }
+  if (props.flight || s.phase === 'finished') return { highlights, dashed }
 
-  const activePos = s.players[s.currentSeat].position
   const landCell = s.lastLandingCell
 
   if (s.phase === 'landing_decision' && landCell !== null) {
@@ -94,7 +93,7 @@ const airportDashes = computed(() => {
     // 向棋盘内侧收拢 40% 作为短虚线示意，避免横穿地产文字
     const mx = cx1 + (cx2 - cx1) * 0.32
     const my = cy1 + (cy2 - cy1) * 0.32
-    const active = props.state.phase === 'landing_decision' &&
+    const active = !props.flight && props.state.phase === 'landing_decision' &&
       props.state.pendingDecisionKind === 'buy-airport' &&
       props.state.lastLandingCell === cell.index
     lines.push({ x1: cx1, y1: cy1, x2: mx, y2: my, key: `ap-${cell.index}`, active })
@@ -262,8 +261,8 @@ void targetNetWorthText
           `ind-${cell.industry ?? 'none'}`,
           {
             'is-selected': props.selectedCell === cell.index,
-            'is-current': currentPos === cell.index,
-            'is-landing': props.state.lastLandingCell === cell.index && props.state.phase !== 'roll' && props.state.phase !== 'finished',
+            'is-current': !flight && currentPos === cell.index,
+            'is-landing': !flight && props.state.lastLandingCell === cell.index && props.state.phase !== 'roll' && props.state.phase !== 'finished',
             'is-highlight': isHighlight(cell.index),
             'is-dashed': isDashed(cell.index),
           },
@@ -319,28 +318,6 @@ void targetNetWorthText
             <small v-if="!props.compact">休整</small>
           </div>
         </template>
-
-        <!-- 飞机叠放（单机居中，多机扇形偏移 + 数量角标） -->
-        <div v-if="tokensOnCell(cell.index).length > 0" class="cell-tokens" aria-hidden="true">
-          <div
-            v-for="(s, i) in tokensOnCell(cell.index)"
-            :key="s"
-            class="token-slot"
-            :class="{ single: tokensOnCell(cell.index).length === 1 }"
-            :style="{ '--i': i }"
-          >
-            <PlaneToken
-              theme="trade"
-              :seat="s"
-              :badge="''"
-              :size="tokensOnCell(cell.index).length > 1 ? (props.compact ? 21 : 25) : (props.compact ? 25 : 29)"
-              :compact="true"
-            />
-          </div>
-          <span v-if="tokensOnCell(cell.index).length > 1" class="multi-badge num">
-            {{ tokensOnCell(cell.index).length }}
-          </span>
-        </div>
       </button>
 
       <!-- 机场虚线航线提示层（pointer-events none） -->
@@ -362,6 +339,7 @@ void targetNetWorthText
           :opacity="line.active ? 0.95 : 0.32"
         />
       </svg>
+      <TradePlaneLayer :state="state" :cell-size="cellSize" :flight="flight" />
     </div>
   </div>
 </template>
@@ -479,46 +457,6 @@ void targetNetWorthText
 
 .compact .contract-mark strong {
   font-size: 9px;
-}
-
-.cell-tokens {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.token-slot {
-  position: absolute;
-  transform: translate(
-    calc((var(--i) - 0.5) * 9px),
-    calc((var(--i) - 0.5) * -6px)
-  );
-}
-
-.token-slot.single {
-  transform: none;
-}
-
-.multi-badge {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-  min-width: 14px;
-  height: 14px;
-  padding: 0 3px;
-  border-radius: 7px;
-  background: #19334a;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 800;
-  display: grid;
-  place-items: center;
-  line-height: 1;
-  border: 1px solid #fff;
 }
 
 .board-hub {

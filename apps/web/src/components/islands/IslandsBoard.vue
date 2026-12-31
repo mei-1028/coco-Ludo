@@ -3,24 +3,34 @@ import { computed } from 'vue'
 import {
   OUTER_RING_COORDS,
   HOME_LANE_COORDS,
-  APRON_COORDS,
   CENTER_POST_OFFICE,
   SEAT_META,
   absoluteGrid,
   outerGridColorIndex,
-  coordForProgress,
   STOP_AT_ENTRY_TEXT,
   type IslandsState,
   type LegalMove,
   type PlaneId,
   type Seat,
 } from '@ludo/rules'
+import IslandsFlightLayer from './IslandsFlightLayer.vue'
+import { boardPositions, type IslandsFlight } from '../../composables/useIslandsAnimator'
 import { PlaneToken } from '../common'
 import type { IslandsPlayerView } from '../../composables/useIslandsLocal'
+import {
+  APRON_CENTERS,
+  APRON_HEIGHT,
+  APRON_WIDTH,
+  apronSlotCenter,
+  cellCenter,
+  cellRect,
+  crossSeaBezier,
+} from '../../utils/islandsBoardGeometry'
 
 const props = withDefaults(
   defineProps<{
     state: IslandsState
+    flight?: IslandsFlight | null
     players: Record<Seat, IslandsPlayerView>
     selectedMove?: LegalMove | null
     legalMoves?: LegalMove[]
@@ -46,6 +56,10 @@ interface GridCell {
   g: number
   x: number
   y: number
+  rx: number
+  ry: number
+  rw: number
+  rh: number
   cx: number
   cy: number
   colorIndex: 0 | 1 | 2 | 3
@@ -55,18 +69,23 @@ interface GridCell {
   noJumpSeats: Seat[]
 }
 
-const center = (x: number, y: number) => ({ cx: x * 100 + 50, cy: y * 100 + 50 })
+const center = (x: number, y: number) => cellCenter({ x, y })
 
 const outerCells = computed<GridCell[]>(() =>
   OUTER_RING_COORDS.map((c, g) => {
     const colorIndex = outerGridColorIndex(g)
     const noJumpSeats = props.state.activeSeats.filter((s) => absoluteGrid(s, 48) === g)
+    const r = cellRect(c)
     return {
       g,
       x: c.x,
       y: c.y,
-      cx: c.x * 100 + 50,
-      cy: c.y * 100 + 50,
+      rx: r.x + 4,
+      ry: r.y + 4,
+      rw: r.w - 8,
+      rh: r.h - 8,
+      cx: r.cx,
+      cy: r.cy,
       colorIndex,
       bg: COLOR_BG[colorIndex],
       colorHex: COLOR_HEX[colorIndex],
@@ -100,16 +119,7 @@ interface CrossSeaArc {
 const crossSeaArcs = computed<CrossSeaArc[]>(() => {
   const selected = props.selectedMove
   return props.state.activeSeats.map((seat) => {
-    const meta = SEAT_META[seat]
-    const from = OUTER_RING_COORDS[meta.crossSeaEntry]!
-    const to = OUTER_RING_COORDS[meta.crossSeaExit]!
-    const a = center(from.x, from.y)
-    const b = center(to.x, to.y)
-    const mx = (a.cx + b.cx) / 2
-    const my = (a.cy + b.cy) / 2
-    // Pull control point toward the center post office to bow inward
-    const qx = mx + (750 - mx) * 0.65
-    const qy = my + (750 - my) * 0.65
+    const bz = crossSeaBezier(seat)
     const highlighted = Boolean(
       selected &&
         selected.seat === seat &&
@@ -117,9 +127,9 @@ const crossSeaArcs = computed<CrossSeaArc[]>(() => {
     )
     return {
       seat,
-      d: `M ${a.cx} ${a.cy} Q ${qx} ${qy} ${b.cx} ${b.cy}`,
-      labelX: mx + (qx - mx) * 0.5,
-      labelY: my + (qy - my) * 0.5,
+      d: bz.d,
+      labelX: bz.labelX,
+      labelY: bz.labelY,
       highlighted,
     }
   })
@@ -132,7 +142,17 @@ const homeLanes = computed(() =>
       seat,
       enabled,
       color: SEAT_META[seat].colorHex,
-      cells: HOME_LANE_COORDS[seat].map((c) => ({ ...center(c.x, c.y), x: c.x, y: c.y })),
+      cells: HOME_LANE_COORDS[seat].map((c) => {
+        const r = cellRect(c)
+        return {
+          rx: r.x + 5,
+          ry: r.y + 5,
+          rw: r.w - 10,
+          rh: r.h - 10,
+          cx: r.cx,
+          cy: r.cy,
+        }
+      }),
     }
   }),
 )
@@ -173,40 +193,34 @@ function selectableIds(): Set<PlaneId> {
   return set
 }
 
-const APRON_OFFSETS = [
-  { dx: -88, dy: -78 },
-  { dx: 88, dy: -78 },
-  { dx: -88, dy: 62 },
-  { dx: 88, dy: 62 },
-]
-
 const aprons = computed<ApronView[]>(() => {
   const sel = selectableIds()
+  const hw = APRON_WIDTH / 2
+  const hh = APRON_HEIGHT / 2
   return SEATS.map((seat) => {
-    const anchor = APRON_COORDS[seat]
-    const { cx, cy } = center(anchor.x, anchor.y)
+    const { cx, cy } = APRON_CENTERS[seat]
     const enabled = props.state.activeSeats.includes(seat)
     const team = props.state.teams[seat]
-    const parked = props.state.planes.filter((p) => p.seat === seat && p.progress === -1)
+    const parked = props.state.planes.filter((p) => p.seat === seat && p.progress === -1 && !props.flight?.plan.hidden.has(p.id))
     return {
       seat,
       enabled,
       active: enabled && props.state.currentSeat === seat && props.state.phase !== 'finished',
       x: cx,
       y: cy,
-      islandPath: `M ${cx - 232} ${cy - 40} Q ${cx - 238} ${cy - 232} ${cx - 30} ${cy - 232} Q ${cx + 230} ${cy - 236} ${cx + 232} ${cy - 20} Q ${cx + 238} ${cy + 228} ${cx + 20} ${cy + 232} Q ${cx - 236} ${cy + 236} ${cx - 232} ${cy - 40} Z`,
+      islandPath: `M ${cx - hw + 44} ${cy - hh} H ${cx + hw - 44} Q ${cx + hw} ${cy - hh} ${cx + hw} ${cy - hh + 44} V ${cy + hh - 44} Q ${cx + hw} ${cy + hh} ${cx + hw - 44} ${cy + hh} H ${cx - hw + 44} Q ${cx - hw} ${cy + hh} ${cx - hw} ${cy + hh - 44} V ${cy - hh + 44} Q ${cx - hw} ${cy - hh} ${cx - hw + 44} ${cy - hh} Z`,
       color: SEAT_META[seat].colorHex,
       delivered: team.deliveredCount,
       target: target.value,
       nickname: props.players[seat]?.nickname ?? SEAT_META[seat].islandName,
-      planes: parked.map((p, i) => {
-        const off = APRON_OFFSETS[i % APRON_OFFSETS.length]!
+      planes: parked.map((p) => {
+        const slot = apronSlotCenter(seat, p.number - 1, props.state.mode)
         return {
           planeId: p.id,
           seat,
           number: p.number,
-          x: cx + off.dx,
-          y: cy + off.dy,
+          x: slot.x,
+          y: slot.y,
           selectable: sel.has(p.id),
         }
       }),
@@ -215,76 +229,15 @@ const aprons = computed<ApronView[]>(() => {
   })
 })
 
-interface BoardPlane {
-  key: string
-  planeId: PlaneId
-  seat: Seat
-  x: number
-  y: number
-  badge?: string | number
-  count: number
-  selectable: boolean
-  selected: boolean
-}
-
-const boardPlanes = computed<BoardPlane[]>(() => {
+const boardPlanes = computed(() => {
   const sel = selectableIds()
-  // Group active outer/home planes by seat + cell so coexisting teams split horizontally
-  const byCell = new Map<string, typeof props.state.planes>()
-  for (const p of props.state.planes) {
-    if (p.progress < 0 || p.progress >= 57) continue
-    const c = coordForProgress(p.seat, p.progress)
-    const key = `${c.x},${c.y}`
-    const list = byCell.get(key) ?? []
-    list.push(p)
-    byCell.set(key, list)
-  }
-
-  const out: BoardPlane[] = []
-  for (const list of byCell.values()) {
-    const seatsOrder: Seat[] = []
-    for (const s of SEATS) {
-      if (list.some((p) => p.seat === s)) seatsOrder.push(s)
-    }
-    seatsOrder.forEach((seat, groupIdx) => {
-      const group = list.filter((p) => p.seat === seat)
-      const first = group[0]!
-      const c = coordForProgress(seat, first.progress)
-      const base = center(c.x, c.y)
-      const spread = seatsOrder.length > 1 ? 40 : 0
-      const gx = base.cx + (groupIdx - (seatsOrder.length - 1) / 2) * spread * 1.4
-      const count = group.length
-      const isSel = group.some((p) => props.selectedMove?.planeId === p.id)
-      if (count === 1) {
-        out.push({
-          key: first.id,
-          planeId: first.id,
-          seat,
-          x: gx,
-          y: base.cy,
-          count,
-          selectable: sel.has(first.id),
-          selected: isSel,
-        })
-      } else {
-        group.forEach((p, i) => {
-          const offset = (i - (count - 1) / 2) * 22
-          out.push({
-            key: p.id,
-            planeId: p.id,
-            seat,
-            x: gx + (seatsOrder.length === 1 ? offset * 0.4 : 0),
-            y: base.cy + (seatsOrder.length === 1 ? offset * 0.4 : 0),
-            badge: i === count - 1 && count > 1 ? count : undefined,
-            count,
-            selectable: sel.has(p.id),
-            selected: props.selectedMove?.planeId === p.id,
-          })
-        })
-      }
-    })
-  }
-  return out
+  return boardPositions(props.state.planes)
+    .filter(p => !props.flight?.plan.hidden.has(p.planeId))
+    .map(p => ({
+      ...p,
+      selectable: sel.has(p.planeId),
+      selected: props.selectedMove?.planeId === p.planeId,
+    }))
 })
 
 const previewPath = computed(() => {
@@ -303,7 +256,8 @@ const previewPath = computed(() => {
   const start = firstSeg[0]!
   const startPos = center(start.x, start.y)
   // Cross-sea arc highlight for preview curves that bow via control point
-  const curves = move.preview.coordinates.map((seg) => {
+  const curves = move.preview.coordinates.map((seg, i) => {
+    if (i > 0 && move.preview.flyoverType === 'cross-sea') return crossSeaBezier(move.seat).d
     const pts = seg.map((c) => center(c.x, c.y))
     if (pts.length === 2) {
       const [a, b] = pts as [{ cx: number; cy: number }, { cx: number; cy: number }]
@@ -374,63 +328,54 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
         <path v-for="(w, i) in seaWaves" :key="i" :d="w" />
       </g>
 
-      <!-- Corner islands / aprons -->
+      <!-- Corner islands / aprons (compact) -->
       <g class="aprons">
         <g v-for="ap in aprons" :key="'ap-' + ap.seat">
           <path
             :d="ap.islandPath"
             :fill="ap.enabled ? '#FFF8E6' : '#EDF5F2'"
             :stroke="ap.enabled ? ap.color : '#A9C4C8'"
-            :stroke-width="ap.enabled ? 12 : 6"
-            :stroke-dasharray="ap.enabled ? undefined : '18 14'"
+            :stroke-width="ap.enabled ? 10 : 5"
+            :stroke-dasharray="ap.enabled ? undefined : '16 12'"
             filter="url(#island-shadow)"
           />
           <rect
             v-if="ap.active"
-            :x="ap.x - 242"
-            :y="ap.y - 242"
-            width="484"
-            height="484"
-            rx="118"
+            :x="ap.x - APRON_WIDTH / 2 - 8"
+            :y="ap.y - APRON_HEIGHT / 2 - 8"
+            :width="APRON_WIDTH + 16"
+            :height="APRON_HEIGHT + 16"
+            rx="50"
             fill="none"
             :stroke="ap.color"
-            stroke-width="14"
+            stroke-width="12"
             class="turn-pulse"
           />
-          <!-- tarmac circle -->
-          <circle
+          <!-- compact tarmac pad -->
+          <rect
             v-if="ap.enabled"
-            :cx="ap.x"
-            :cy="ap.y - 6"
-            r="152"
+            :x="ap.x - 134"
+            :y="ap.y - 68"
+            width="268"
+            height="186"
+            rx="32"
             fill="#F7EED8"
             :stroke="ap.color"
-            stroke-width="5"
-            stroke-dasharray="14 10"
-            opacity="0.95"
+            stroke-width="4"
+            stroke-dasharray="12 8"
+            opacity="0.92"
           />
-          <!-- label plate -->
-          <g :transform="'translate(' + ap.x + ' ' + (ap.y + 186) + ')'">
-            <rect x="-195" y="-36" width="390" height="74" rx="36" fill="#19334A" :opacity="ap.enabled ? 0.92 : 0.45" />
+          <!-- compact header pill inside apron -->
+          <g :transform="'translate(' + ap.x + ' ' + (ap.y - 104) + ')'">
+            <rect x="-136" y="-26" width="272" height="52" rx="26" fill="#19334A" :opacity="ap.enabled ? 0.92 : 0.45" />
             <template v-if="ap.enabled">
-              <text x="-162" y="9" font-size="28" font-weight="800" fill="#FFF9E9">{{ SEAT_META[ap.seat].islandName }}</text>
-              <text x="168" y="10" text-anchor="end" font-size="30" font-weight="900" :fill="ap.seat === 'C' ? '#FFD664' : '#FFF9E9'">
+              <text x="-112" y="9" font-size="26" font-weight="800" fill="#FFF9E9">{{ SEAT_META[ap.seat].islandName }}</text>
+              <text x="114" y="10" text-anchor="end" font-size="28" font-weight="900" :fill="ap.seat === 'C' ? '#FFD664' : '#FFF9E9'">
                 {{ ap.delivered }}/{{ ap.target }}
               </text>
             </template>
-            <text v-else x="0" y="9" text-anchor="middle" font-size="26" font-weight="700" fill="#FFF9E9">空岛 · 未启用</text>
+            <text v-else x="0" y="9" text-anchor="middle" font-size="24" font-weight="700" fill="#FFF9E9">空岛</text>
           </g>
-          <text
-            v-if="ap.enabled"
-            :x="ap.x"
-            :y="ap.y - 184"
-            text-anchor="middle"
-            font-size="24"
-            font-weight="800"
-            :fill="ap.color"
-          >
-            {{ ap.nickname }}
-          </text>
 
           <!-- apron planes -->
           <g v-for="pp in ap.planes" :key="pp.planeId">
@@ -438,8 +383,8 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
               v-if="pp.selectable"
               :cx="pp.x"
               :cy="pp.y"
-              r="64"
-              fill="rgba(255, 217, 102, 0.45)"
+              r="58"
+              fill="rgba(255, 217, 102, 0.48)"
               stroke="#F2BB38"
               stroke-width="6"
               class="select-ring"
@@ -466,17 +411,17 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
         <g v-for="lane in homeLanes" :key="'hl-' + lane.seat" :opacity="lane.enabled ? 1 : 0.32">
           <g v-for="(c, idx) in lane.cells" :key="idx">
             <rect
-              :x="c.x * 100 + 7"
-              :y="c.y * 100 + 7"
-              width="86"
-              height="86"
+              :x="c.rx"
+              :y="c.ry"
+              :width="c.rw"
+              :height="c.rh"
               rx="18"
               :fill="lane.color"
               :fill-opacity="0.18 + idx * 0.1"
               :stroke="lane.color"
               stroke-width="4"
             />
-            <circle :cx="c.cx" :cy="c.cy" r="10" :fill="lane.color" opacity="0.75" />
+            <circle :cx="c.cx" :cy="c.cy" r="11" :fill="lane.color" opacity="0.75" />
           </g>
         </g>
       </g>
@@ -485,10 +430,10 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
       <g class="outer-cells">
         <g v-for="cell in outerCells" :key="'g' + cell.g">
           <rect
-            :x="cell.x * 100 + 6"
-            :y="cell.y * 100 + 6"
-            width="88"
-            height="88"
+            :x="cell.rx"
+            :y="cell.ry"
+            :width="cell.rw"
+            :height="cell.rh"
             rx="18"
             :fill="cell.bg"
             stroke="#FFFFFF"
@@ -567,34 +512,34 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
 
       <!-- Center post office -->
       <g :transform="'translate(' + centerPos.cx + ' ' + centerPos.cy + ')'">
-        <circle r="92" fill="#FFF9E9" stroke="#19334A" stroke-width="8" />
-        <circle r="72" fill="#FBE3DF" stroke="#D94B42" stroke-width="4" stroke-dasharray="10 7" />
-        <path d="M -32 -14 L 32 -14 L 32 24 L -32 24 Z M -32 -14 L 0 8 L 32 -14" fill="none" stroke="#D94B42" stroke-width="7" stroke-linejoin="round" />
-        <text x="0" y="56" text-anchor="middle" font-size="24" font-weight="900" fill="#19334A">邮局</text>
+        <circle r="102" fill="#FFF9E9" stroke="#19334A" stroke-width="8" />
+        <circle r="80" fill="#FBE3DF" stroke="#D94B42" stroke-width="4" stroke-dasharray="10 7" />
+        <path d="M -34 -16 L 34 -16 L 34 24 L -34 24 Z M -34 -16 L 0 8 L 34 -16" fill="none" stroke="#D94B42" stroke-width="7" stroke-linejoin="round" />
+        <text x="0" y="60" text-anchor="middle" font-size="25" font-weight="900" fill="#19334A">邮局</text>
       </g>
 
       <!-- Board planes (outer / home-lane) -->
       <g class="board-planes">
-        <g v-for="bp in boardPlanes" :key="bp.key">
+        <g v-for="bp in boardPlanes" :key="bp.planeId">
           <circle
             v-if="bp.selectable"
             :cx="bp.x"
             :cy="bp.y"
-            r="46"
-            fill="rgba(255, 217, 102, 0.42)"
+            r="54"
+            fill="rgba(255, 217, 102, 0.45)"
             stroke="#F2BB38"
-            stroke-width="5"
+            stroke-width="6"
             class="select-ring"
           />
           <g
-            :transform="'translate(' + (bp.x - (bp.count > 1 ? 38 : 44)) + ' ' + (bp.y - (bp.count > 1 ? 38 : 44)) + ')'"
+            :transform="'translate(' + (bp.x - bp.size / 2) + ' ' + (bp.y - bp.size / 2) + ')'"
             :class="{ 'plane-clickable': bp.selectable }"
             @click.stop="onPlaneClick(bp.planeId, bp.selectable)"
           >
             <PlaneToken
               :seat="bp.seat"
               theme="islands"
-              :size="bp.count > 1 ? 76 : 88"
+              :size="bp.size"
               :badge="bp.badge"
               :selected="bp.selected || bp.selectable"
             />
@@ -655,6 +600,7 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
           <text x="0" y="10" text-anchor="middle" font-size="30" font-weight="900" fill="#19334A">{{ STOP_AT_ENTRY_TEXT }}</text>
         </g>
       </g>
+      <IslandsFlightLayer v-if="flight" :flight="flight" />
     </svg>
   </div>
 </template>
@@ -662,14 +608,19 @@ const centerPos = center(CENTER_POST_OFFICE.x, CENTER_POST_OFFICE.y)
 <style scoped>
 .islands-board-wrap {
   width: 100%;
-  max-width: 100%;
+  height: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   line-height: 0;
 }
 .islands-board {
-  width: 100%;
-  height: auto;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
   max-width: 100%;
+  max-height: 100%;
   display: block;
   touch-action: manipulation;
   user-select: none;

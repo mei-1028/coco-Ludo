@@ -40,6 +40,7 @@ const {
   humanSeat,
   duelVariant,
   aiSpeed,
+  flight,
   autoRoll,
   autoRollCountdown,
   turnCountdown,
@@ -51,10 +52,12 @@ const helpOpen = ref(false)
 const settingsOpen = ref(false)
 const ledgerOpen = ref(false)
 const selectedCell = ref<number | null>(null)
-const compact = ref(typeof window !== 'undefined' ? window.innerWidth <= 359 : false)
+const compact = ref(
+  typeof window !== 'undefined' ? window.innerWidth <= 359 || window.innerHeight <= 680 : false,
+)
 
 function onResize() {
-  compact.value = window.innerWidth <= 359
+  compact.value = window.innerWidth <= 359 || window.innerHeight <= 680
 }
 
 onMounted(() => {
@@ -154,7 +157,7 @@ const deedDetail = computed(() => {
           :human-seat="humanSeat"
           :compact="compact"
           :selected-cell="selectedCell"
-          :speed="aiSpeed"
+          :flight="flight"
           @select-cell="selectedCell = $event"
           @open-ledger="ledgerOpen = true"
         />
@@ -172,6 +175,7 @@ const deedDetail = computed(() => {
         :human-seat="humanSeat"
         :duel-variant="duelVariant"
         :ai-speed="aiSpeed"
+        :flying="!!flight"
         :auto-roll="autoRoll"
         :auto-roll-countdown="autoRollCountdown"
         :turn-countdown="turnCountdown"
@@ -272,7 +276,7 @@ const deedDetail = computed(() => {
       />
 
       <TradeSettlement
-        v-if="state.phase === 'finished'"
+        v-if="!flight && state.phase === 'finished'"
         :state="state"
         :human-seat="humanSeat"
         @restart="handleRestart"

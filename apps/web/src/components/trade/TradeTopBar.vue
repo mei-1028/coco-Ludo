@@ -130,24 +130,25 @@ function industryLabel(ind: string): string {
 
 <style scoped>
 .trade-topbar {
-  padding: calc(var(--safe-top) + 6px) 10px 6px;
+  flex: 0 0 auto;
+  padding: calc(var(--safe-top) + 4px) 8px 4px;
   background: rgba(233, 238, 242, 0.96);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .topbar-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .top-icon {
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  min-height: 38px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
 }
 
 .top-actions {
