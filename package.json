@@ -1,0 +1,21 @@
+{
+  "name": "ludo-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:packages": "pnpm --filter @ludo/rules build && pnpm --filter @ludo/protocol build",
+    "build:server": "pnpm build:packages && pnpm --filter @ludo/server build",
+    "build:web": "pnpm build:packages && pnpm --filter @ludo/web build",
+    "build": "pnpm build:packages && pnpm --filter @ludo/server build && pnpm --filter @ludo/web build",
+    "typecheck": "pnpm build:packages && pnpm --filter @ludo/server typecheck && pnpm --filter @ludo/web typecheck",
+    "test": "pnpm build:packages && pnpm -r test",
+    "dev:server": "pnpm build:packages && pnpm --filter @ludo/server dev",
+    "dev:web": "pnpm build:packages && pnpm --filter @ludo/web dev"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,479 @@
+/**
+ * 移动竖屏优先基础样式（覆盖 320×568 ~ 430×932，兼容大屏手机画框与横屏布局）
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+  background-color: var(--sea-deep);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--sea-deep);
+  color: var(--color-text);
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+}
+
+/* 应用画框容器：手机全屏，大屏居中展示带边框与阴影的画框 */
+#app,
+.app-shell {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin-inline: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--color-bg);
+  position: relative;
+  overflow-x: clip;
+}
+
+@media screen and (min-width: 600px) {
+  body {
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(255, 249, 233, 0.32), transparent 45%),
+      radial-gradient(circle at 80% 75%, rgba(40, 114, 191, 0.08), transparent 45%);
+  }
+
+  #app,
+  .app-shell {
+    min-height: min(100dvh, 960px);
+    box-shadow:
+      0 0 0 1px rgba(25, 51, 74, 0.14),
+      0 18px 50px rgba(25, 51, 74, 0.22);
+  }
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+blockquote {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: 0.01em;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+img,
+svg,
+canvas,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+
+input,
+textarea {
+  font-size: max(16px, 1em); /* 防止 iOS 输入聚焦时页面放大 */
+}
+
+a {
+  color: var(--lighthouse-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  background: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+}
+
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lighthouse-ink);
+  outline-offset: 3px;
+}
+
+/* 数字、房号、骰点统一等宽数字 */
+.num,
+.tabular-nums,
+.room-code,
+.timer {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono,
+.room-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.text-muted {
+  color: var(--ink-soft);
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* ================= 通用按钮体系（≥ 44×44 触控目标，高对比配色） ================= */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-paper,
+.btn-trade,
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target-min);
+  min-width: var(--touch-target-min);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-bold);
+  font-size: var(--text-base);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  border: 2px solid transparent;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) ease,
+    opacity var(--duration-fast) ease;
+}
+
+/* 珊瑚深红主按钮：白字对比度 5.9:1 */
+.btn-primary {
+  background: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.btn-secondary {
+  background: var(--lighthouse-ink);
+  color: #ffffff;
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.btn-paper,
+.btn-secondary-paper {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: 0 2px 0 rgba(25, 51, 74, 0.7);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--ink-line-strong);
+}
+
+.btn-trade {
+  background: var(--trade-brass-ink);
+  color: #ffffff;
+  border-color: #5d4310;
+  box-shadow: 0 3px 0 #5d4310;
+}
+/* 黄铜金白字不足 4.5:1，深色商港主按钮改用深金底白字 */
+.btn-trade-solid {
+  background: var(--trade-brass-ink);
+  color: #ffffff;
+  border-color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.btn-icon {
+  padding: 0;
+  width: var(--touch-target-min);
+  height: var(--touch-target-min);
+  border-radius: var(--radius-circle);
+  background: var(--paper);
+  color: var(--ink);
+  border-color: var(--ink-line);
+  box-shadow: var(--shadow-xs);
+}
+
+button:disabled {
+  opacity: 0.52;
+  box-shadow: none;
+  transform: none;
+}
+
+/* ================= 卡片质感：邮票齿孔 & 登机牌 ================= */
+
+/* 邮票齿孔卡片：外框描边 + 环绕齿孔圆孔（纸色外圈切出海面底色） */
+.stamp-card {
+  position: relative;
+  background-color: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  box-shadow: var(--shadow-paper);
+  --stamp-hole: 3px;
+  --stamp-step: 14px;
+  --perforations:
+    radial-gradient(circle at 50% 0, transparent var(--stamp-hole), black 3.6px) 0 0 / var(--stamp-step) 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent var(--stamp-hole), black 3.6px) 0 0 / var(--stamp-step) 100% repeat-x,
+    radial-gradient(circle at 0 50%, transparent var(--stamp-hole), black 3.6px) 0 0 / 100% var(--stamp-step) repeat-y,
+    radial-gradient(circle at 100% 50%, transparent var(--stamp-hole), black 3.6px) 0 0 / 100% var(--stamp-step) repeat-y;
+  -webkit-mask: var(--perforations);
+  -webkit-mask-composite: source-in;
+  mask: var(--perforations);
+  mask-composite: intersect;
+}
+
+/* 使用径向渐变制造四周真实齿孔缺口的轻量方案（不裁切边框圆角时可换 .stamp-edge） */
+.stamp-edge {
+  position: relative;
+  background-color: var(--paper);
+  border: 1.5px solid var(--ink-line-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background-image:
+    radial-gradient(circle at 50% 0, var(--sea) 3.5px, transparent 4px),
+    radial-gradient(circle at 50% 100%, var(--sea) 3.5px, transparent 4px),
+    radial-gradient(circle at 0 50%, var(--sea) 3.5px, transparent 4px),
+    radial-gradient(circle at 100% 50%, var(--sea) 3.5px, transparent 4px);
+  background-size: 14px 12px, 14px 12px, 12px 14px, 12px 14px;
+  background-position: 4px 0, 4px 100%, 0 4px, 100% 4px;
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  box-shadow: var(--shadow-card);
+}
+
+/* 齿孔外框用伪元素描边，避免 mask 裁切阴影 */
+.postage-card {
+  position: relative;
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+  padding: calc(var(--space-4) + 4px);
+  box-shadow: var(--shadow-card);
+  isolation: isolate;
+}
+
+.postage-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 6px;
+  background:
+    radial-gradient(circle, var(--color-bg, var(--sea)) 3.4px, transparent 3.9px) 0 0 / 12px 12px,
+    var(--paper);
+  border: 1.5px solid var(--ink-line-strong);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* 登机牌卡片：左侧票根齿孔分隔、右上条形码纹、黄铜/深墨双风格 */
+.boarding-pass,
+.ticket-card {
+  position: relative;
+  background: var(--trade-ticket, var(--paper));
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  overflow: hidden;
+}
+
+.boarding-pass::before,
+.ticket-card::before {
+  content: '';
+  flex: 0 0 22px;
+  align-self: stretch;
+  background:
+    linear-gradient(to bottom, var(--ticket-stub-color, var(--trade-brass, #b8862d)), var(--ticket-stub-color, var(--trade-brass, #b8862d))) left / 6px 100% no-repeat;
+  border-right: 2px dashed rgba(25, 51, 74, 0.32);
+}
+
+.boarding-pass-body,
+.ticket-card-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.ticket-perforation {
+  border-top: 2px dashed rgba(25, 51, 74, 0.28);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.paper-card {
+  background: var(--paper);
+  border: 1.5px solid var(--ink-line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-paper);
+  padding: var(--space-4);
+}
+
+/* 邮戳印章元素（外圈双线红印 + 轻微倾斜） */
+.postmark-stamp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 3px 10px;
+  color: var(--stamp-red);
+  border: 2px solid var(--stamp-red);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3.5px var(--stamp-red);
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.08em;
+  transform: rotate(-8deg);
+}
+
+/* 轻触微动效 */
+.pressable {
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@keyframes stamp-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.6) rotate(-16deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-7deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+.animate-stamp {
+  animation: stamp-pop var(--duration-stamp) var(--ease-out) both;
+}
+
+@keyframes pulse-outline {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--lighthouse);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--lighthouse);
+  }
+}
+
+.is-selectable-highlight {
+  animation: pulse-outline 1.6s ease-in-out infinite;
+}
+
+/* ================= 横屏适配：左棋盘右操作区 ================= */
+@media screen and (orientation: landscape) and (max-height: 560px) {
+  #app,
+  .app-shell {
+    max-width: var(--app-landscape-max-width);
+  }
+}
+
+/* ================= 减少动态效果 ================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.reduced-motion .animate-stamp {
+  animation: none !important;
+}
+
+.reduced-motion .is-selectable-highlight {
+  animation: none !important;
+  box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--lighthouse);
+}
+
+
+

@@ -1,0 +1,214 @@
+/**
+ * 《云海邮局》×《空港商会》视觉设计令牌
+ * 所有色值以文档 03 / 04 / 07 为准；文字级深色变体（*-ink）用于保证 ≥ 4.5:1 对比度。
+ */
+:root {
+  /* ================= 1. 云海邮局 · 海岛航空邮图主题 ================= */
+  --sea: #d9edf2; /* 海面 */
+  --sea-deep: #c2e1ea; /* 海面深色过渡（大屏外框底纹） */
+  --paper: #fff9e9; /* 纸面 */
+  --paper-warm: #f7ecd2; /* 纸面暗部 / 纸张压痕 */
+  --paper-dim: #efe3c6;
+  --ink: #19334a; /* 深墨 */
+  --ink-soft: #41596e; /* 次级墨字（纸面 6.9:1，海面 6.0:1） */
+  --ink-faint: #4a6276; /* 弱化说明文字（纸面 4.6:1+） */
+  --ink-line: rgba(25, 51, 74, 0.16);
+  --ink-line-strong: rgba(25, 51, 74, 0.36);
+
+  /* 四邮队主题色（品牌原色） */
+  --coral: #d94b42; /* 珊瑚湾 · 圆印宽翼 */
+  --lighthouse: #2872bf; /* 灯塔屿 · 三角燕尾 */
+  --lemon: #f2bb38; /* 柠檬港 · 菱形短翼长鼻 */
+  --pine: #168674; /* 松针岛 · 方印双浮筒 */
+  --blue: var(--lighthouse);
+
+  /* 队伍文字 / 描边强化色（纸面、海面背景均 ≥ 4.5:1） */
+  --coral-ink: #b8332b;
+  --lighthouse-ink: #1d5b9b;
+  --blue-ink: #1d5b9b;
+  --lemon-ink: #7c5600; /* 柠檬黄底配深墨，浅底黄字一律改用深墨或此色 */
+  --pine-ink: #0f6b5b;
+
+  /* 浅色填充时的浅底 tint（卡片/选中底） */
+  --coral-soft: #fbe3df;
+  --lighthouse-soft: #e0eefb;
+  --blue-soft: var(--lighthouse-soft);
+  --lemon-soft: #fff2cf;
+  --pine-soft: #dcf3ed;
+
+  /* 邮戳与双描边 */
+  --stamp-red: #b33229; /* 邮戳红（纸面 4.97:1） */
+  --stamp-red-soft: rgba(197, 58, 49, 0.12);
+  --stroke-ink: #19334a;
+  --stroke-paper: #fff9e9;
+  /* 行动提示：预览虚线、执行实线、纸色双描边 */
+  --route-preview-dash: 6 5;
+  --action-double-stroke: 0 0 0 2px var(--stroke-paper), 0 0 0 4px var(--stroke-ink);
+  --action-double-stroke-red: 0 0 0 2px var(--stroke-paper), 0 0 0 4px var(--stamp-red);
+  --action-double-stroke-coral: 0 0 0 2px var(--stroke-paper), 0 0 0 4px var(--coral);
+
+  /* 语义色 */
+  --color-bg: var(--sea);
+  --color-surface: var(--paper);
+  --color-surface-2: var(--paper-warm);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-soft);
+  --color-primary: var(--coral-ink);
+  --color-primary-bright: var(--coral);
+  --color-primary-text: #ffffff;
+  --color-accent: var(--lemon);
+  --color-success: var(--pine-ink);
+  --color-warning: #795000;
+  --color-danger: var(--stamp-red);
+  --color-info: var(--lighthouse-ink);
+  --color-border: var(--ink-line-strong);
+  --color-overlay: rgba(25, 51, 74, 0.46);
+
+  /* 座位语义映射（A/B/C/D） */
+  --seat-a: var(--coral);
+  --seat-a-ink: var(--coral-ink);
+  --seat-a-soft: var(--coral-soft);
+  --seat-b: var(--lighthouse);
+  --seat-b-ink: var(--lighthouse-ink);
+  --seat-b-soft: var(--lighthouse-soft);
+  --seat-c: var(--lemon);
+  --seat-c-ink: #8a5b00;
+  --seat-c-soft: var(--lemon-soft);
+  --seat-d: var(--pine);
+  --seat-d-ink: var(--pine-ink);
+  --seat-d-soft: var(--pine-soft);
+
+  /* ================= 2. 空港商会 · 黄铜商港辅助色板 ================= */
+  --trade-board: #e9eef2; /* 商港板岩底 */
+  --trade-brass: #b8862d; /* 黄铜金 */
+  --trade-ticket: #fdfbf5; /* 登机牌米白 */
+  --trade-brass-ink: #7a5a14; /* 黄铜深金文字（登机牌 6.15:1） */
+  --trade-brass-soft: rgba(184, 134, 45, 0.14);
+  --trade-brass-line: rgba(184, 134, 45, 0.42);
+  --trade-slate: #233a50;
+  --trade-industry-mech: #3d6e96; /* 机务 */
+  --trade-industry-cargo: #c46d2e; /* 货运 */
+  --trade-industry-finance: #9e7b22; /* 金融 */
+  --trade-industry-tour: #2e856e; /* 旅游 */
+  /* 产业文字强化色（≥ 4.5:1） */
+  --trade-mech-ink: #2d5575;
+  --trade-cargo-ink: #96501e;
+  --trade-finance-ink: #765a14;
+  --trade-tour-ink: #1f6754;
+  --trade-mech-soft: #dde9f3;
+  --trade-cargo-soft: #f8e6d8;
+  --trade-finance-soft: #f6efda;
+  --trade-tour-soft: #ddf1eb;
+
+  /* 商会主题作用域类覆盖（给根容器加 .theme-trade 即可切换语义色） */
+  --seat-t-a: #3d6e96;
+  --seat-t-b: #c46d2e;
+  --seat-t-c: #9e7b22;
+  --seat-t-d: #2e856e;
+
+  /* ================= 3. 排版 ================= */
+  --font-sans:
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    'Source Han Sans SC', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas,
+    'Liberation Mono', monospace;
+  --font-number: var(--font-mono);
+
+  --text-xs: 0.75rem; /* 12px */
+  --text-sm: 0.8125rem; /* 13px */
+  --text-md: 0.875rem; /* 14px */
+  --text-base: 1rem; /* 16px（输入框字号，防 iOS 聚焦自动缩放） */
+  --text-lg: 1.125rem; /* 18px */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px */
+  --text-3xl: 1.875rem; /* 30px */
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+  --weight-normal: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+
+  /* ================= 4. 间距 ================= */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+
+  /* ================= 5. 圆角 ================= */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  /* ================= 6. 阴影与边框 ================= */
+  --border-width: 1.5px;
+  --border-width-strong: 2px;
+  --shadow-xs: 0 1px 2px rgba(25, 51, 74, 0.08);
+  --shadow-sm: 0 2px 6px rgba(25, 51, 74, 0.1);
+  --shadow-paper: 0 3px 0 rgba(25, 51, 74, 0.16), 0 6px 16px rgba(25, 51, 74, 0.1);
+  --shadow-card: 0 4px 14px rgba(25, 51, 74, 0.1), 0 1px 3px rgba(25, 51, 74, 0.08);
+  --shadow-float: 0 10px 28px rgba(25, 51, 74, 0.18), 0 3px 8px rgba(25, 51, 74, 0.1);
+  --shadow-modal: 0 -8px 36px rgba(25, 51, 74, 0.24), 0 16px 48px rgba(25, 51, 74, 0.2);
+  --shadow-brass: 0 3px 0 #7a5a14, 0 6px 14px rgba(35, 58, 80, 0.14);
+  --shadow-inset-paper: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -2px 0 rgba(25, 51, 74, 0.06);
+  --focus-ring: 0 0 0 3px var(--paper), 0 0 0 5.5px var(--lighthouse-ink);
+
+  /* ================= 7. 布局与安全区 ================= */
+  --app-max-width: 460px;
+  --app-landscape-max-width: 860px;
+  --board-padding-x: 16px;
+  --touch-target-min: 44px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* ================= 8. 动效与层级 ================= */
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-dice: 280ms;
+  --duration-sea-cross: 420ms;
+  --duration-stamp: 300ms;
+  --duration-slow: 360ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --z-board: 1;
+  --z-token: 10;
+  --z-fx: 30;
+  --z-sticky: 50;
+  --z-toast: 800;
+  --z-modal-backdrop: 900;
+  --z-modal: 910;
+}
+
+/* 空港商会主题容器：局部覆盖语义色，无需改动基础色板 */
+.theme-trade {
+  --color-bg: var(--trade-board);
+  --color-surface: var(--trade-ticket);
+  --color-surface-2: #f3efe4;
+  --color-primary: var(--trade-brass-ink);
+  --color-primary-bright: var(--trade-brass);
+  --color-primary-text: #ffffff;
+  --color-accent: var(--trade-brass);
+  --color-info: var(--trade-mech-ink);
+  --color-border: rgba(35, 58, 80, 0.28);
+}
+

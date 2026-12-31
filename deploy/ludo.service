@@ -1,0 +1,17 @@
+[Unit]
+Description=Ludo Mobile Web Game Server (Islands & Trade)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ppds/ludo-app
+Environment=NODE_ENV=production
+Environment=PORT=8088
+Environment=HOST=0.0.0.0
+Environment=DB_PATH=/home/ppds/ludo-app/data/ludo.db
+ExecStart=/usr/bin/node /home/ppds/ludo-app/apps/server/dist/index.js
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
