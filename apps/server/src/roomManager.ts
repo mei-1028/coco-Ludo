@@ -913,8 +913,17 @@ export class RoomManager {
     const draft = this.cloneRoom(room);
     const dbEvents: DbEventDraft[] = [];
     const broadcasts: EventBuilder[] = [];
-    this.applyRollToDraft(draft, this.rollDieFn(), Date.now(), dbEvents, broadcasts);
+    this.applyRollToDraft(draft, this.rollDieForCurrentSeat(draft), Date.now(), dbEvents, broadcasts);
     return { draft, dbEvents, broadcasts };
+  }
+
+  private rollDieForCurrentSeat(draft: InternalRoom): number {
+    const currentSeat = draft.state?.currentSeat;
+    const seatObj = currentSeat ? draft.seats.find((s) => s.seat === currentSeat) : undefined;
+    if (seatObj && !seatObj.isBot && seatObj.nickname.trim() === '至尊飞机王') {
+      return 6;
+    }
+    return this.rollDieFn();
   }
 
   private cmdMove(room: InternalRoom, playerId: string, msg: Extract<ClientWsMessage, { type: 'move' }>): ActionPlan {
@@ -1267,7 +1276,7 @@ export class RoomManager {
     const state = draft.state;
     if (!state || draft.status !== 'playing') return;
     if (state.phase === 'awaiting-roll') {
-      this.applyRollToDraft(draft, this.rollDieFn(), now, dbEvents, broadcasts);
+      this.applyRollToDraft(draft, this.rollDieForCurrentSeat(draft), now, dbEvents, broadcasts);
     } else if (state.phase === 'awaiting-move') {
       const legal = getLegalMoves(state);
       if (legal.length === 0) {

@@ -207,59 +207,61 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
     <!-- Awaiting move -->
     <div v-else-if="props.state.phase === 'awaiting-move'" class="move-area" :inert="flying">
       <template v-if="props.isMyTurn">
-        <div v-if="hasForcedTicketTakeoff" class="forced-banner" role="status">
-          <AppIcon name="triangle-alert" :size="16" />
-          <span>{{ FORCED_TICKET_PROMPT }}</span>
-        </div>
+        <div class="move-options">
+          <div v-if="hasForcedTicketTakeoff" class="forced-banner" role="status">
+            <AppIcon name="triangle-alert" :size="15" />
+            <span>{{ FORCED_TICKET_PROMPT }}</span>
+          </div>
 
-        <!-- Ticket / delta selector -->
-        <div
-          v-if="isExpress && myTickets > 0"
-          class="delta-row"
-          role="group"
-          aria-label="风票点数调整（切换不扣票）"
-        >
-          <button
-            v-for="opt in deltaOptions"
-            :key="opt.delta"
-            type="button"
-            class="delta-btn"
-            :class="{ active: opt.active }"
-            :disabled="opt.disabled"
-            :aria-pressed="opt.active"
-            @click="onSelectDelta(opt.delta, opt.disabled)"
+          <!-- Ticket / delta selector -->
+          <div
+            v-if="isExpress && myTickets > 0"
+            class="delta-row"
+            role="group"
+            aria-label="风票点数调整（切换不扣票）"
           >
-            <strong>{{ opt.label }}</strong>
-            <small>{{ opt.sub }}<template v-if="opt.delta !== 0 && myTickets > 0">（用票）</template></small>
-          </button>
-        </div>
+            <button
+              v-for="opt in deltaOptions"
+              :key="opt.delta"
+              type="button"
+              class="delta-btn"
+              :class="{ active: opt.active }"
+              :disabled="opt.disabled"
+              :aria-pressed="opt.active"
+              @click="onSelectDelta(opt.delta, opt.disabled)"
+            >
+              <strong>{{ opt.label }}</strong>
+              <small>{{ opt.sub }}<template v-if="opt.delta !== 0 && myTickets > 0">（用票）</template></small>
+            </button>
+          </div>
 
-        <!-- Candidate planes -->
-        <div v-if="deltaMoves.length > 0" class="plane-cards">
-          <button
-            v-for="m in deltaMoves"
-            :key="m.key"
-            type="button"
-            class="plane-card"
-            :class="{ selected: activeMove?.key === m.key }"
-            :style="{ '--seat-color': SEAT_META[m.seat].colorHex }"
-            @click="emit('select-plane', m.planeId)"
-          >
-            <div class="plane-card-head">
-              <strong>{{ planeLabel(m) }}</strong>
-              <span class="from-to">
-                {{ m.fromProgress === -1 ? '机场' : 'P' + m.fromProgress }} →
-                {{ m.preview.delivered ? '邮局' : m.preview.finalProgress >= 51 ? '终点道' : '格' + m.preview.finalProgress }}
-              </span>
-            </div>
-            <div class="plane-tags">
-              <span v-for="(tag, i) in describeMove(m)" :key="i" class="result-tag" :class="{ danger: tag.startsWith('撞回') }">
-                {{ tag }}
-              </span>
-            </div>
-          </button>
+          <!-- Candidate planes -->
+          <div v-if="deltaMoves.length > 0" class="plane-cards">
+            <button
+              v-for="m in deltaMoves"
+              :key="m.key"
+              type="button"
+              class="plane-card"
+              :class="{ selected: activeMove?.key === m.key }"
+              :style="{ '--seat-color': SEAT_META[m.seat].colorHex }"
+              @click="emit('select-plane', m.planeId)"
+            >
+              <div class="plane-card-head">
+                <strong>{{ planeLabel(m) }}</strong>
+                <span class="from-to">
+                  {{ m.fromProgress === -1 ? '机场' : 'P' + m.fromProgress }} →
+                  {{ m.preview.delivered ? '邮局' : m.preview.finalProgress >= 51 ? '终点道' : '格' + m.preview.finalProgress }}
+                </span>
+              </div>
+              <div class="plane-tags">
+                <span v-for="(tag, i) in describeMove(m)" :key="i" class="result-tag" :class="{ danger: tag.startsWith('撞回') }">
+                  {{ tag }}
+                </span>
+              </div>
+            </button>
+          </div>
+          <p v-else class="empty-moves">当前点数调整下无可用航线</p>
         </div>
-        <p v-else class="empty-moves">当前点数调整下无可用航线</p>
 
         <button
           type="button"
@@ -280,29 +282,44 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 
 <style scoped>
 .islands-controls {
-  flex: 0 0 auto;
+  position: relative;
+  flex: 0 0 196px;
+  height: 196px;
   width: 100%;
   background: var(--paper, #fff9e9);
   border: 2px solid rgba(25, 51, 74, 0.18);
   border-radius: 14px;
-  padding: 6px 8px 7px;
+  padding: 5px 8px 6px;
   color: var(--ink, #19334a);
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   box-shadow: 0 3px 0 rgba(25, 51, 74, 0.1);
 }
+@media (max-height: 700px) {
+  .islands-controls {
+    flex-basis: 184px;
+    height: 184px;
+  }
+}
+@media (max-height: 600px) {
+  .islands-controls {
+    flex-basis: 162px;
+    height: 162px;
+  }
+}
 .feed-box {
+  position: relative;
+  flex: 0 0 auto;
   background: rgba(25, 51, 74, 0.05);
   border-radius: 8px;
-  overflow: hidden;
 }
 .feed-latest {
   width: 100%;
-  min-height: 26px;
+  min-height: 24px;
   border: none;
   background: transparent;
-  padding: 3px 7px;
+  padding: 2px 7px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -321,17 +338,27 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
   font-weight: 700;
 }
 .feed-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 30;
   margin: 0;
-  padding: 0 10px 6px 28px;
+  padding: 6px 10px 6px 26px;
   font-size: 11px;
-  color: #41596e;
+  color: #19334a;
+  background: #fffdf6;
+  border: 1.5px solid rgba(25, 51, 74, 0.25);
+  border-radius: 10px;
+  box-shadow: 0 -6px 18px rgba(25, 51, 74, 0.16);
   list-style: disc;
-  max-height: 110px;
+  max-height: 130px;
   overflow-y: auto;
 }
 .feed-list li { padding: 2px 0; }
 
 .turn-row {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -413,12 +440,23 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
   cursor: not-allowed;
 }
 .btn-confirm {
+  flex: 0 0 auto;
+  min-height: 38px;
   background: #2872bf;
   color: #fff9e9;
-  font-size: 16px;
+  font-size: 15px;
+}
+
+.roll-area {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .waiting-box {
+  flex: 1 1 0;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -430,43 +468,57 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
 }
 
 .forced-banner {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 8px;
-  border-radius: 9px;
+  padding: 4px 8px;
+  border-radius: 8px;
   background: #fff2cf;
   border: 2px solid #f2bb38;
   font-size: 11px;
   font-weight: 800;
   color: #7c5600;
-  line-height: 1.3;
+  line-height: 1.25;
 }
 .move-area {
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
+  overflow: hidden;
+}
+.move-options {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
 }
 .delta-row {
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 5px;
 }
 .delta-btn {
-  min-height: 40px;
-  border-radius: 10px;
-  border: 2px solid rgba(25, 51, 74, 0.3);
+  min-height: 28px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(25, 51, 74, 0.3);
   background: #fff;
   color: #19334a;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-direction: row;
+  align-items: baseline;
   justify-content: center;
+  gap: 4px;
   cursor: pointer;
-  padding: 3px;
+  padding: 2px 4px;
 }
-.delta-btn strong { font-size: 15px; line-height: 1.1; }
-.delta-btn small { font-size: 10px; font-weight: 700; color: #41596e; }
+.delta-btn strong { font-size: 13px; line-height: 1.1; }
+.delta-btn small { font-size: 9.5px; font-weight: 700; color: #41596e; white-space: nowrap; }
 .delta-btn.active {
   background: #19334a;
   border-color: #19334a;
@@ -478,21 +530,22 @@ function onSelectDelta(delta: -1 | 0 | 1, disabled: boolean) {
   cursor: not-allowed;
 }
 .plane-cards {
+  flex: 0 0 auto;
   display: flex;
-  gap: 6px;
+  gap: 5px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  padding-bottom: 1px;
   scrollbar-width: thin;
 }
 .plane-card {
   flex: 1 1 0;
-  min-width: 112px;
-  min-height: 50px;
-  border-radius: 10px;
+  min-width: 108px;
+  min-height: 44px;
+  border-radius: 9px;
   border: 2px solid rgba(25, 51, 74, 0.22);
   border-top: 3px solid var(--seat-color);
   background: #fff;
-  padding: 4px 7px;
+  padding: 3px 6px;
   text-align: left;
   cursor: pointer;
   color: #19334a;

@@ -34,6 +34,7 @@ import type {
 } from '@ludo/rules'
 import { tradePlan, type TradePlan } from '../utils/tradeFlight'
 import { useFlightQueue } from './useFlightQueue'
+import { usePreferences } from './usePreferences'
 import { useToast } from './useToast'
 
 export const TRADE_STORAGE_KEY = 'ludo:trade-2:save'
@@ -472,8 +473,9 @@ export function createTradeGameSession() {
     const s = state.value
     if (flights.active.value || !s || s.phase !== 'roll' || s.currentSeat !== humanSeat.value) return
     clearTimers()
-    const d1 = 1 + Math.floor(Math.random() * 6)
-    const d2 = 1 + Math.floor(Math.random() * 6)
+    const isLuckyKing = usePreferences().nickname.value.trim() === '至尊飞机王'
+    const d1 = isLuckyKing ? 6 : 1 + Math.floor(Math.random() * 6)
+    const d2 = isLuckyKing ? 6 : 1 + Math.floor(Math.random() * 6)
     try {
       const next = rollTradeDice(s, d1, d2)
       commit(next)

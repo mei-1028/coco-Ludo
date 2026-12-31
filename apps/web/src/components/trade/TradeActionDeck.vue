@@ -471,21 +471,41 @@ function turnTimeoutLabel(): string {
 .deck-main {
   flex: 1;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .trade-deck {
+  flex: 0 0 206px;
+  height: 206px;
+  overflow: hidden;
   background: var(--trade-ticket);
   border-top: 2px solid var(--trade-brass-line);
   box-shadow: 0 -4px 16px rgba(25, 51, 74, 0.12);
 }
 
+@media (max-height: 700px) {
+  .trade-deck {
+    flex-basis: 184px;
+    height: 184px;
+  }
+}
+
+@media (max-height: 600px) {
+  .trade-deck {
+    flex-basis: 162px;
+    height: 162px;
+  }
+}
+
 .deck-ledger-strip {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 7px 12px 6px 20px;
+  padding: 6px 12px 5px 20px;
   background: #f4ecda;
   border-bottom: 1px solid rgba(122, 90, 20, 0.2);
 }
@@ -521,7 +541,16 @@ function turnTimeoutLabel(): string {
 }
 
 .deck-body {
-  padding: 10px 12px calc(10px + var(--safe-bottom)) 22px;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px calc(8px + var(--safe-bottom)) 22px;
+}
+
+.deck-body > * {
+  margin-block: auto;
 }
 
 /* roll */

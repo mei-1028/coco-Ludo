@@ -130,6 +130,8 @@ function industryLabel(ind: string): string {
 
 <style scoped>
 .trade-topbar {
+  position: relative;
+  z-index: 15;
   flex: 0 0 auto;
   padding: calc(var(--safe-top) + 4px) 8px 4px;
   background: rgba(233, 238, 242, 0.96);
@@ -268,8 +270,14 @@ function industryLabel(ind: string): string {
 }
 
 .company-detail {
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  right: 8px;
+  z-index: 25;
   padding: 8px 10px;
   background: var(--trade-ticket);
+  box-shadow: 0 8px 20px rgba(25, 51, 74, 0.2);
 }
 
 .detail-head {

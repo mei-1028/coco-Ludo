@@ -1245,6 +1245,82 @@ describe('P0/P1/P2 regression tests', () => {
     expect(db.getRoomByCode('ZZ99XX')).toBeNull();
     db.close();
   });
+
+  it('Lucky King easter egg: nickname 至尊飞机王 always rolls 6 on server', async () => {
+    const srv = await startTestServer({
+      roomManagerOptions: { rollDie: () => 1 },
+    });
+    const host = new TestClient('至尊飞机王');
+    await host.session(srv.baseUrl);
+    const created = await host.req(srv.baseUrl, '/api/rooms', {
+      method: 'POST',
+      body: { mode: 'express', playerCount: 2, nickname: '至尊飞机王' },
+    });
+    expect(created.status).toBe(200);
+    const code = created.json!.roomCode as string;
+
+    const guest = new TestClient('普通玩家');
+    await guest.session(srv.baseUrl);
+    const joined = await guest.req(srv.baseUrl, `/api/rooms/${code}/join`, {
+      method: 'POST',
+      body: { nickname: '普通玩家' },
+    });
+    expect(joined.status).toBe(200);
+
+    const hws = await host.openWs(srv.wsUrl, code);
+    const gws = await guest.openWs(srv.wsUrl, code);
+    const started = await readyAndStart(code, [guest], hws, [gws]);
+
+    const seats = started.snapshot.room.seats as Array<{ seat: string; playerId: string; nickname: string }>;
+    const kingSeat = seats.find((s) => s.nickname === '至尊飞机王')!.seat;
+    let game = started.snapshot.game;
+
+    // If guest goes first, let guest roll & move once (rollDie returns 1)
+    if (game.currentSeat !== kingSeat) {
+      gws.clear();
+      gws.send({
+        type: 'roll',
+        gameId: game.gameId,
+        rollId: game.rollId,
+        expectedVersion: game.version,
+        requestId: rid('guest-roll'),
+      });
+      const gr: any = await gws.waitFor((e) => e.type === 'rolled' || e.type === 'resolved');
+      expect(gr.type === 'rolled' ? gr.value : 1).toBe(1);
+      if (gr.type === 'rolled') {
+        const move = gr.legalMoves[0];
+        gws.clear();
+        gws.send({
+          type: 'move',
+          gameId: game.gameId,
+          rollId: game.rollId,
+          expectedVersion: gr.version,
+          planeId: move.planeId,
+          delta: move.delta,
+          requestId: rid('guest-move'),
+        });
+        const res: any = await gws.waitFor((e) => e.type === 'resolved');
+        game = res.snapshot.game;
+      } else {
+        game = gr.snapshot.game;
+      }
+    }
+
+    expect(game.currentSeat).toBe(kingSeat);
+    hws.clear();
+    hws.send({
+      type: 'roll',
+      gameId: game.gameId,
+      rollId: game.rollId,
+      expectedVersion: game.version,
+      requestId: rid('king-roll'),
+    });
+    const kr: any = await hws.waitFor((e) => e.type === 'rolled');
+    expect(kr.value).toBe(6);
+
+    hws.close();
+    gws.close();
+  });
 });
 
 interface FakeWs {
